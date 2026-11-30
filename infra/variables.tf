@@ -31,9 +31,9 @@ variable "sheet_name" {
 }
 
 variable "crawler_memory_size" {
-  description = "MB. More memory is also more CPU and network for the ~200 board fetches."
+  description = "MB. More memory is also more CPU and network for the ~200 board fetches. 256 ran out of memory and timed out."
   type        = number
-  default     = 256
+  default     = 512
 }
 
 variable "crawler_timeout" {

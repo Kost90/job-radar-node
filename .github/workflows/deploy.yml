@@ -145,9 +145,14 @@ jobs:
       - run: terraform apply tfplan
 
       # crawler: a dry run crawls and filters for real but sends nothing (contracts/crawler-response.v1)
+      # the CLI's default 60 s read timeout is shorter than a real crawl: wait past the function's
+      # timeout (crawler_timeout + margin), and don't retry, which would invoke it again
       - name: Smoke test crawler
+        env:
+          AWS_MAX_ATTEMPTS: 1
         run: |
           aws lambda invoke \
+            --cli-read-timeout 330 \
             --function-name "$(terraform output -raw crawler_function_name)" \
             --cli-binary-format raw-in-base64-out \
             --payload '{"dryRun": true}' \
@@ -158,8 +163,11 @@ jobs:
 
       # processor: an empty batch runs the whole cold start (SSM, Google key, resume) and touches nothing
       - name: Smoke test processor
+        env:
+          AWS_MAX_ATTEMPTS: 1
         run: |
           aws lambda invoke \
+            --cli-read-timeout 330 \
             --function-name "$(terraform output -raw processor_function_name)" \
             --cli-binary-format raw-in-base64-out \
             --payload '{"Records": []}' \
