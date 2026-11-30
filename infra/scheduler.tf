@@ -9,9 +9,9 @@ resource "aws_scheduler_schedule" "daily" {
   }
 
   target {
-    arn      = aws_lambda_function.this.arn
+    arn      = aws_lambda_function.crawler.arn
     role_arn = aws_iam_role.scheduler.arn
-    input    = jsonencode({})
+    input    = jsonencode({}) # contracts/crawler-request.v1
 
     # retries the delivery to Lambda only; function errors are retried by the invoke config above
     retry_policy {

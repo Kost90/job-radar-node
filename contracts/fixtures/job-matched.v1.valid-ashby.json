@@ -1,0 +1,20 @@
+{
+  "contract": "job-matched",
+  "version": 1,
+  "runId": "6f1c2d3e-0000-4000-8000-000000000001",
+  "crawledAt": "2026-11-27T07:00:03.512Z",
+  "job": {
+    "source": "ashby",
+    "company": "linear",
+    "id": "4f1b2c3d-0000-4000-8000-000000000001",
+    "title": "Senior Backend Engineer",
+    "location": "Remote UK",
+    "url": "https://jobs.ashbyhq.com/linear/4f1b2c3d-0000-4000-8000-000000000001",
+    "description": "",
+    "updatedAt": "2026-11-26T09:00:00Z"
+  },
+  "match": {
+    "score": 60,
+    "reasons": ["title: backend", "skills: typescript, aws"]
+  }
+}

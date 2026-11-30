@@ -42,9 +42,15 @@ jobs:
           node-version-file: .nvmrc
           package-manager-cache: false # no shared cache in jobs that hold cloud credentials
 
+      - uses: actions/setup-go@v6
+        with:
+          go-version-file: crawler/go.mod
+          cache: false # no shared cache in jobs that hold cloud credentials
+
       - run: npm ci
         working-directory: .
-      - run: npm run build
+      # archive_file zips both artifacts, so the plan needs them built
+      - run: npm run build && npm run build:crawler
         working-directory: .
 
       - uses: hashicorp/setup-terraform@v4
@@ -109,12 +115,19 @@ jobs:
           node-version-file: .nvmrc
           package-manager-cache: false
 
+      - uses: actions/setup-go@v6
+        with:
+          go-version-file: crawler/go.mod
+          cache: false
+
       - run: npm ci
         working-directory: .
-      # the zip that goes to Lambda is built from exactly the commit that passed these checks
+      # the zips that go to Lambda are built from exactly the commit that passed these checks
       - run: npm run typecheck && npm run lint && npm test
         working-directory: .
-      - run: npm run build
+      - run: go vet ./... && go test ./...
+        working-directory: crawler
+      - run: npm run build && npm run build:crawler
         working-directory: .
 
       - uses: hashicorp/setup-terraform@v4
@@ -131,12 +144,25 @@ jobs:
       - run: terraform plan -out=tfplan
       - run: terraform apply tfplan
 
-      - name: Smoke test
+      # crawler: a dry run crawls and filters for real but sends nothing (contracts/crawler-response.v1)
+      - name: Smoke test crawler
         run: |
           aws lambda invoke \
-            --function-name "$(terraform output -raw function_name)" \
+            --function-name "$(terraform output -raw crawler_function_name)" \
             --cli-binary-format raw-in-base64-out \
             --payload '{"dryRun": true}' \
             out.json | tee invoke.json
           if grep -q FunctionError invoke.json; then cat out.json; exit 1; fi
-          cat out.json
+          jq -e '.dryRun == true and .enqueued == 0 and (.fetched | type == "number") and (.failedCompanies | type == "array") and (.top | length <= 5)' out.json
+          jq '{runId, fetched, matched, failed: (.failedCompanies | length)}' out.json
+
+      # processor: an empty batch runs the whole cold start (SSM, Google key, resume) and touches nothing
+      - name: Smoke test processor
+        run: |
+          aws lambda invoke \
+            --function-name "$(terraform output -raw processor_function_name)" \
+            --cli-binary-format raw-in-base64-out \
+            --payload '{"Records": []}' \
+            out.json | tee invoke.json
+          if grep -q FunctionError invoke.json; then cat out.json; exit 1; fi
+          jq -e '.batchItemFailures == []' out.json

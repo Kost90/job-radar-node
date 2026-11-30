@@ -30,15 +30,40 @@ variable "sheet_name" {
   default = "Jobs"
 }
 
-variable "memory_size" {
-  type    = number
-  default = 512
+variable "crawler_memory_size" {
+  description = "MB. More memory is also more CPU and network for the ~200 board fetches."
+  type        = number
+  default     = 256
 }
 
-variable "timeout" {
+variable "crawler_timeout" {
   description = "Seconds."
   type        = number
   default     = 300
+}
+
+variable "processor_memory_size" {
+  description = "MB."
+  type        = number
+  default     = 512
+}
+
+variable "processor_timeout" {
+  description = "Seconds. Also sets the queue's visibility timeout (6x) and the stale window of a claim (2x)."
+  type        = number
+  default     = 300
+
+  validation {
+    # the processor refuses a stale window under 60 s at cold start; 6x must stay within SQS's 12 hours
+    condition     = var.processor_timeout >= 30 && var.processor_timeout <= 900
+    error_message = "processor_timeout must be 30-900 seconds (CLAIM_STALE_SECONDS = 2x must be at least 60)."
+  }
+}
+
+variable "max_receive_count" {
+  description = "Deliveries of one message before it moves to the DLQ."
+  type        = number
+  default     = 3
 }
 
 variable "log_retention_days" {
@@ -47,7 +72,7 @@ variable "log_retention_days" {
 }
 
 variable "reserved_concurrency" {
-  description = "1 = runs never overlap. -1 = no limit (new accounts with a low quota cannot reserve)."
+  description = "Crawler only. 1 = runs never overlap. -1 = no limit (new accounts with a low quota cannot reserve)."
   type        = number
   default     = -1
 }
@@ -64,7 +89,7 @@ variable "schedule_timezone" {
 
 variable "schedule_enabled" {
   type    = bool
-  default = false
+  default = true
 }
 
 variable "enable_ai_and_telegram" {
@@ -79,7 +104,7 @@ variable "llm_model" {
 }
 
 variable "llm_max_jobs" {
-  description = "Upper bound of LLM calls for scoring per run: caps the daily spend"
+  description = "LLM calls per UTC day across all batches and SQS redeliveries: caps the daily spend"
   type        = number
   default     = 50
 }

@@ -1,0 +1,49 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/Kost90/job-radar-node/contracts/crawler-response.v1.schema.json",
+  "title": "crawler-response v1",
+  "description": "Return value of a successful crawler invocation. A run where every company failed, or SQS rejected messages, returns a Lambda error instead.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["runId", "dryRun", "fetched", "matched", "enqueued", "failedCompanies", "top"],
+  "properties": {
+    "runId": { "type": "string", "minLength": 1 },
+    "dryRun": { "type": "boolean" },
+    "fetched": { "description": "Postings returned by all ATS APIs", "type": "integer", "minimum": 0 },
+    "matched": {
+      "description": "Postings that passed the filter, after the dedup by URL",
+      "type": "integer",
+      "minimum": 0
+    },
+    "enqueued": { "description": "Messages accepted by SQS (0 on a dry run)", "type": "integer", "minimum": 0 },
+    "failedCompanies": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["ats", "slug", "error"],
+        "properties": {
+          "ats": { "enum": ["greenhouse", "ashby", "workable"] },
+          "slug": { "type": "string" },
+          "error": { "type": "string" }
+        }
+      }
+    },
+    "top": {
+      "description": "Best matches by keyword score",
+      "type": "array",
+      "maxItems": 5,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["score", "company", "title", "url"],
+        "properties": {
+          "score": { "type": "integer", "minimum": 0, "maximum": 100 },
+          "company": { "type": "string" },
+          "title": { "type": "string" },
+          "url": { "type": "string" }
+        }
+      }
+    }
+  }
+}

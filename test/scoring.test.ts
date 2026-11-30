@@ -7,7 +7,6 @@ import { makeJob } from './helpers.ts';
 const usage = { inputTokens: 1000, outputTokens: 50 };
 const m = (id: string, score: number): ScoredJob => ({
   job: makeJob({ id, title: id, url: `https://j/${id}` }),
-  match: true,
   score,
   reasons: [],
 });
@@ -43,6 +42,27 @@ it('scores up to maxJobs, clamps the score, re-sorts by AI score, survives a fai
   expect(r.jobs[0]?.ai).toEqual({ score: 100, recommendation: 'apply_as_is', advice: 'a', gaps: ['g1'] });
   expect(r).toMatchObject({ scored: 2, skipped: 1, usage: { inputTokens: 2000, outputTokens: 100 } });
   expect(r.failed).toEqual([{ url: 'https://j/c', error: 'boom' }]);
+});
+
+it('never cuts an emoji in half: a lone surrogate makes the API reject the request', () => {
+  const emoji = String.fromCodePoint(0x1f600); // 2 UTF-16 units
+  const p = jobPrompt(makeJob({ description: `${'x'.repeat(9)}${emoji}${'y'.repeat(20)}` }), 10);
+  expect(p).toContain(`${'x'.repeat(9)}…`);
+  expect(p.isWellFormed()).toBe(true);
+  expect(jobPrompt(makeJob({ description: `${'x'.repeat(8)}${emoji}${'y'.repeat(20)}` }), 10)).toContain(
+    `${'x'.repeat(8)}${emoji}…`,
+  );
+});
+
+it('a per-call maxJobs lowers the cap (the daily budget) but never raises it', async () => {
+  const json = vi.fn<Llm['json']>(async () => ({ data: verdict(70, 'skip'), usage }));
+  const scorer = aiScorer({ llm: { json }, resume: async () => '{}', maxJobs: 3 });
+  const jobs = ['a', 'b', 'c', 'd'].map((id) => m(id, 50));
+
+  expect(await scorer.score(jobs, { maxJobs: 1 })).toMatchObject({ scored: 1, skipped: 3 });
+  expect(await scorer.score(jobs, { maxJobs: 10 })).toMatchObject({ scored: 3, skipped: 1 });
+  expect(await scorer.score(jobs, { maxJobs: 0 })).toMatchObject({ scored: 0, skipped: 4 });
+  expect(json).toHaveBeenCalledTimes(4);
 });
 
 it('an unknown recommendation is a failed verdict, not a broken row', async () => {

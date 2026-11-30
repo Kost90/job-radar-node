@@ -1,8 +1,15 @@
 import { generateKeyPairSync } from 'node:crypto';
-import { readFileSync } from 'node:fs';
-import { ConditionalCheckFailedException, DynamoDBClient, PutItemCommand } from '@aws-sdk/client-dynamodb';
+import {
+  ConditionalCheckFailedException,
+  DynamoDBClient,
+  PutItemCommand,
+  UpdateItemCommand,
+} from '@aws-sdk/client-dynamodb';
 import type { Context } from 'aws-lambda';
 import { beforeAll, expect, it, vi } from 'vitest';
+import { ProcessorResponseSchema } from '../src/contracts.ts';
+import { BatchError } from '../src/process.ts';
+import { makeMessage, record } from './helpers.ts';
 
 const { privateKey } = generateKeyPairSync('rsa', {
   modulusLength: 2048,
@@ -14,12 +21,8 @@ const { privateKey } = generateKeyPairSync('rsa', {
 const getParameter = vi.hoisted(() => vi.fn());
 vi.mock('@aws-lambda-powertools/parameters/ssm', () => ({ getParameter }));
 
-const fixture = (name: string) => readFileSync(new URL(`./fixtures/${name}.json`, import.meta.url), 'utf8');
 const fetchMock = vi.fn<typeof fetch>(async (input) => {
   const url = String(input);
-  if (url.includes('greenhouse.io')) return new Response(fixture('greenhouse'));
-  if (url.includes('ashbyhq.com')) return new Response(fixture('ashby'));
-  if (url.includes('workable.com')) return new Response(fixture('workable'));
   if (url.startsWith('https://oauth2.googleapis.com/token'))
     return Response.json({ access_token: 't', expires_in: 3600 });
   if (url.startsWith('https://sheets.googleapis.com/')) return Response.json({});
@@ -30,20 +33,22 @@ const table = new Set<string>();
 const send = vi.spyOn(DynamoDBClient.prototype, 'send').mockImplementation(async (command: unknown) => {
   if (command instanceof PutItemCommand) {
     const key = command.input.Item?.job_key?.S ?? '';
-    if (table.has(key))
-      throw new ConditionalCheckFailedException({
-        message: 'exists',
-        $metadata: {},
-      });
+    if (table.has(key)) throw new ConditionalCheckFailedException({ message: 'exists', $metadata: {} });
     table.add(key);
   }
   return {};
 });
 
-const sheetsAppends = () => fetchMock.mock.calls.filter(([u]) => String(u).includes(':append')).length;
+const sheetsAppends = () => fetchMock.mock.calls.filter(([u]) => String(u).includes(':append'));
 let handler: typeof import('../src/handler.ts').handler;
-let initCalls: unknown[][] = [];
-const context = { functionName: 'job-radar', awsRequestId: 'r1' } as Context;
+// remaining time at the start of an invocation ≈ the function timeout: 300 s, under the 600 s stale window
+const contextWith = (remainingMs: number) =>
+  ({
+    functionName: 'job-radar-processor',
+    awsRequestId: 'r1',
+    getRemainingTimeInMillis: () => remainingMs,
+  }) as unknown as Context;
+const context = contextWith(300_000);
 
 beforeAll(async () => {
   vi.stubEnv('TABLE_NAME', 'job-radar-seen');
@@ -57,17 +62,64 @@ beforeAll(async () => {
     }),
   );
   ({ handler } = await import('../src/handler.ts'));
-  initCalls = [...getParameter.mock.calls]; // Vitest 5 clears mock calls before every test, so keep them
 });
 
-it('dry run writes nothing', async () => {
-  const result = await handler({ dryRun: true }, context);
-  expect(result).toMatchObject({ dryRun: true, written: 0 });
-  expect(result.fetched).toBeGreaterThan(0);
+// first in the file: the check runs once per execution environment
+it('refuses to run when the stale window is not longer than the function timeout', async () => {
+  await expect(handler({ Records: [] }, contextWith(900_000))).rejects.toThrow(
+    'CLAIM_STALE_SECONDS (600) must exceed the function timeout',
+  );
+});
+
+it('an empty batch (the smoke test) answers the processor-response contract and writes nothing', async () => {
+  const result = await handler({ Records: [] }, context);
+  expect(result).toEqual({ batchItemFailures: [] });
+  expect(ProcessorResponseSchema.safeParse(result).success).toBe(true);
   expect(send).not.toHaveBeenCalled();
-  expect(sheetsAppends()).toBe(0);
+  expect(sheetsAppends()).toHaveLength(0);
 });
 
-it('rejects a malformed event', async () => {
-  await expect(handler({ dryRun: 'yes' }, context)).rejects.toThrow();
+it('claims, appends and confirms valid messages; reports the invalid one', async () => {
+  const event = {
+    Records: [
+      { ...record(makeMessage({ id: '1', url: 'https://jobs.example/1' }), 'ok'), eventSource: 'aws:sqs' },
+      record('{"contract":"job-matched","version":99}', 'bad'),
+    ],
+  };
+  const result = await handler(event, context);
+
+  expect(result).toEqual({ batchItemFailures: [{ itemIdentifier: 'bad' }] });
+  expect(sheetsAppends()).toHaveLength(1);
+  expect(send.mock.calls.some(([c]) => c instanceof UpdateItemCommand)).toBe(true); // confirm
+});
+
+it('logs "batch failed" with the numbers when the sheet fails, then rethrows for a redelivery', async () => {
+  // Powertools writes ERROR lines to stderr
+  const out = vi.spyOn(process.stderr, 'write').mockImplementation(() => true);
+  fetchMock.mockImplementation(async (input) => {
+    const url = String(input);
+    if (url.startsWith('https://oauth2.googleapis.com/token'))
+      return Response.json({ access_token: 't', expires_in: 3600 });
+    return new Response('sheet down', { status: 503 });
+  });
+  try {
+    const event = { Records: [record(makeMessage({ id: 'sheet-fails', url: 'https://jobs.example/sf' }), 'm1')] };
+    await expect(handler(event, context)).rejects.toThrow(BatchError);
+
+    const lines = out.mock.calls.map(([chunk]) => String(chunk)).filter((l) => l.includes('batch failed'));
+    expect(lines).toHaveLength(1);
+    expect(JSON.parse(lines[0] ?? '{}')).toMatchObject({
+      level: 'ERROR',
+      runIds: ['run-1'],
+      inputTokens: 0,
+      llmCostUsd: 0,
+      error: expect.stringContaining('sheet append failed'),
+    });
+  } finally {
+    out.mockRestore();
+  }
+});
+
+it('rejects an event that is not from SQS', async () => {
+  await expect(handler({ dryRun: true }, context)).rejects.toThrow();
 });

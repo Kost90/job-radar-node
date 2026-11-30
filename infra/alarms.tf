@@ -1,4 +1,4 @@
-# Lambda error -> CloudWatch alarm -> SNS topic -> email.
+# Lambda error or DLQ message -> CloudWatch alarm -> SNS topic -> email.
 # The subscription stays "pending confirmation" until you click the link AWS emails you.
 
 resource "aws_sns_topic" "alarms" {
@@ -13,14 +13,24 @@ resource "aws_sns_topic_subscription" "email" {
   endpoint  = var.alarm_email
 }
 
+locals {
+  functions = {
+    crawler   = aws_lambda_function.crawler.function_name
+    processor = aws_lambda_function.processor.function_name
+  }
+}
+
 # Any failed invocation (an exception in the handler, a timeout, a crash during init).
-# With the async retry a failed day gives 1-2 errors; one email per state change, not per error.
+# crawler: every board failed, or SQS did not take the messages.
+# processor: DynamoDB or the sheet failed (the batch is retried; a bad message alone goes to the DLQ instead).
 resource "aws_cloudwatch_metric_alarm" "errors" {
-  alarm_name        = "${var.name}-errors"
-  alarm_description = "job-radar failed. Logs: /aws/lambda/${var.name}"
+  for_each = local.functions
+
+  alarm_name        = "${each.value}-errors"
+  alarm_description = "${each.value} failed. Logs: /aws/lambda/${each.value}"
   namespace         = "AWS/Lambda"
   metric_name       = "Errors"
-  dimensions        = { FunctionName = aws_lambda_function.this.function_name }
+  dimensions        = { FunctionName = each.value }
 
   statistic           = "Sum"
   period              = 3600
@@ -31,4 +41,28 @@ resource "aws_cloudwatch_metric_alarm" "errors" {
 
   alarm_actions = [aws_sns_topic.alarms.arn]
   ok_actions    = [aws_sns_topic.alarms.arn] # an email when it is green again
+}
+
+# A message the processor gave up on: it breaks the contract, or failed max_receive_count times.
+resource "aws_cloudwatch_metric_alarm" "dlq" {
+  alarm_name        = "${var.name}-jobs-dlq"
+  alarm_description = "Jobs in ${aws_sqs_queue.jobs_dlq.name}. Look at them, fix the cause, then redrive them to ${aws_sqs_queue.jobs.name}."
+  namespace         = "AWS/SQS"
+  metric_name       = "ApproximateNumberOfMessagesVisible"
+  dimensions        = { QueueName = aws_sqs_queue.jobs_dlq.name }
+
+  statistic           = "Maximum"
+  period              = 300
+  evaluation_periods  = 1
+  comparison_operator = "GreaterThanOrEqualToThreshold"
+  threshold           = 1
+  treat_missing_data  = "notBreaching"
+
+  alarm_actions = [aws_sns_topic.alarms.arn]
+  ok_actions    = [aws_sns_topic.alarms.arn]
+}
+
+moved {
+  from = aws_cloudwatch_metric_alarm.errors
+  to   = aws_cloudwatch_metric_alarm.errors["processor"]
 }

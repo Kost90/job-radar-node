@@ -1,18 +1,15 @@
-// Prompt playground: crawl (dry run), score the top 5 with the LLM, print the verdicts and the cost.
-// Writes nothing anywhere.   npm run try:llm               -> scores only
-//                            npm run try:llm -- --telegram -> also sends the summary to your chat
+// Prompt playground: score the 5 best jobs from the crawler with the LLM, print the verdicts and the cost.
+// Writes nothing anywhere.
+//   go run -C crawler ./cmd/local -print | npm run try:llm               -> scores only
+//   npm run try:llm -- --input jobs.ndjson --telegram                    -> also sends the summary to your chat
 import { readFile } from 'node:fs/promises';
-import { ashby } from './ats/ashby.ts';
-import { greenhouse } from './ats/greenhouse.ts';
-import { workable } from './ats/workable.ts';
-import { companies } from './config.ts';
+import { parseJobMatched } from './contracts.ts';
+import { readRecords } from './lib/ndjson.ts';
 import { anthropic, costUsd } from './llm.ts';
 import { formatSummary, telegram } from './notify.ts';
-import { runPipeline } from './pipeline.ts';
-import { profile } from './profile.ts';
 import { parseResume, resumeForPrompt } from './resume.ts';
 import { aiScorer } from './scoring.ts';
-import { memorySeenStore } from './seen.ts';
+import type { ScoredJob } from './sheets.ts';
 
 const env = (name: string) => {
   const value = process.env[name];
@@ -24,23 +21,18 @@ const apiKey = env('ANTHROPIC_API_KEY');
 const resumeText = resumeForPrompt(parseResume(await readFile(env('RESUME_FILE'), 'utf8')));
 const llm = anthropic({ apiKey: async () => apiKey, model: process.env.LLM_MODEL ?? 'claude-haiku-5-5' });
 
-const { top } = await runPipeline(
-  {
-    companies,
-    sources: { greenhouse: greenhouse(), ashby: ashby(), workable: workable() },
-    profile,
-    seen: memorySeenStore([], (j) => j.url),
-    sink: {
-      append: async () => {},
-      existingIds: (): Promise<Set<string>> => {
-        throw new Error('Function not implemented.');
-      },
-    },
-  },
-  { dryRun: true },
-);
+const top: ScoredJob[] = [];
+for (const r of await readRecords(process.argv)) {
+  const parsed = parseJobMatched(r.body);
+  if (!parsed.ok) {
+    console.error(`skipping ${r.messageId}: ${parsed.error}`);
+    continue;
+  }
+  top.push({ job: parsed.message.job, score: parsed.message.match.score, reasons: parsed.message.match.reasons });
+}
+top.sort((a, b) => b.score - a.score);
 
-const r = await aiScorer({ llm, resume: async () => resumeText }).score(top);
+const r = await aiScorer({ llm, resume: async () => resumeText }).score(top.slice(0, 5));
 for (const { job, score, ai } of r.jobs) {
   console.log(`\n[kw ${score} | AI ${ai?.score ?? '-'} | ${ai?.recommendation ?? '-'}] ${job.title} — ${job.company}`);
   console.log(job.url);
