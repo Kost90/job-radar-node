@@ -42,6 +42,9 @@ resource "aws_lambda_function" "crawler" {
   environment {
     variables = {
       QUEUE_URL = aws_sqs_queue.jobs.url
+      # the Go runtime does not know the Lambda's memory limit: without this the GC lets the heap
+      # grow into the limit and the function stalls; 90% leaves room for stacks and the runtime itself
+      GOMEMLIMIT = "${floor(var.crawler_memory_size * 0.9)}MiB"
     }
   }
 
