@@ -1,0 +1,57 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/Kost90/job-radar-node/contracts/job-matched.v1.schema.json",
+  "title": "job-matched v1",
+  "description": "SQS message body: one job that passed the keyword filter. Producer: crawler (Go). Consumer: processor (Node).",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["contract", "version", "runId", "crawledAt", "job", "match"],
+  "properties": {
+    "contract": { "const": "job-matched" },
+    "version": { "const": 1 },
+    "runId": {
+      "description": "Request id of the crawler invocation that produced the message; correlates the logs of both functions.",
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 128
+    },
+    "crawledAt": { "type": "string", "format": "date-time" },
+    "job": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["source", "company", "id", "title", "location", "url", "description", "updatedAt"],
+      "properties": {
+        "source": { "enum": ["greenhouse", "ashby", "workable"] },
+        "company": { "description": "ATS board slug from companies.json", "type": "string", "minLength": 1 },
+        "id": {
+          "description": "Posting id inside the ATS: source#company#id is the dedup key",
+          "type": "string",
+          "minLength": 1
+        },
+        "title": { "type": "string", "minLength": 1 },
+        "location": { "type": "string" },
+        "url": { "type": "string", "pattern": "^https?://" },
+        "description": {
+          "description": "Plain text, cut by the crawler to at most 8000 code points (JSON Schema counts code points, not UTF-16 units)",
+          "type": "string",
+          "maxLength": 8000
+        },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      }
+    },
+    "match": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["score", "reasons"],
+      "properties": {
+        "score": {
+          "description": "Keyword score: 40 + 10 per matched skill, capped at 100",
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 100
+        },
+        "reasons": { "type": "array", "items": { "type": "string" }, "maxItems": 10 }
+      }
+    }
+  }
+}

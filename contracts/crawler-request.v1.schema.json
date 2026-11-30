@@ -1,0 +1,11 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/Kost90/job-radar-node/contracts/crawler-request.v1.schema.json",
+  "title": "crawler-request v1",
+  "description": "Invoke payload of the crawler. EventBridge Scheduler sends {}; the deploy smoke test sends {\"dryRun\": true}.",
+  "type": "object",
+  "additionalProperties": false,
+  "properties": {
+    "dryRun": { "description": "Crawl and filter, but send nothing to SQS", "type": "boolean" }
+  }
+}

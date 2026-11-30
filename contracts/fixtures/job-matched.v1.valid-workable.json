@@ -1,0 +1,20 @@
+{
+  "contract": "job-matched",
+  "version": 1,
+  "runId": "6f1c2d3e-0000-4000-8000-000000000001",
+  "crawledAt": "2026-11-27T07:00:03.512Z",
+  "job": {
+    "source": "workable",
+    "company": "tide",
+    "id": "AB12CD34EF",
+    "title": "Node.js Developer",
+    "location": "London, England, United Kingdom",
+    "url": "https://apply.workable.com/j/AB12CD34EF",
+    "description": "Node.js, TypeScript, PostgreSQL & Docker — 100% remote within the UK.",
+    "updatedAt": "2026-11-24T00:00:00Z"
+  },
+  "match": {
+    "score": 100,
+    "reasons": ["title: node.js", "skills: node.js, typescript, postgresql, docker, sql, aws"]
+  }
+}

@@ -6,74 +6,90 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ```bash
 npm ci                          # install dependencies
-npm run dev -- --dry-run        # run locally without writing to DynamoDB/Sheets
-npm run dev                     # run locally (writes to real sheet)
-npm run try:llm                 # LLM prompt playground; writes nothing
-npm test                        # run tests (vitest)
 npm run typecheck               # tsc --noEmit
-npm run lint                    # biome check
+npm run lint                    # biome check (src, test, scripts, config, contracts)
 npm run lint:fix                # biome check --write
-npm run build                   # esbuild bundle via scripts/build.mjs
-npm run package                 # build + zip for Lambda
+npm test                        # Node tests (vitest), incl. contract tests
+npm run test:crawler            # Go tests: go test -C crawler ./...
+npm run build                   # processor bundle via scripts/build.mjs -> dist/ (budget 1 MB)
+npm run build:crawler           # crawler binary via scripts/build-crawler.mjs -> crawler/dist/bootstrap
+npm run package                 # build + zip the processor
+
+npm run crawl                   # Go crawler locally, dry run (sends nothing)
+go run -C crawler ./cmd/local -print | npm run dev -- --dry-run   # crawler -> processor, writes nothing
+npm run dev -- --input jobs.ndjson   # processor on saved messages, writes to the real sheet
+npm run try:llm -- --input jobs.ndjson   # LLM prompt playground; writes nothing
 ```
 
-The dev script loads from `.env` (copy from `.env.example`). Tests are in `test/`.
+The dev scripts load `.env` (copy from `.env.example`). On Windows, run vitest from a shell whose working directory starts with an uppercase `C:\`: with a lowercase `c:` vitest loads twice and every suite fails with "failed to find the current suite".
 
 ## Architecture
 
-This is a **daily serverless job-radar** running on AWS Lambda (Node.js 24, arm64), triggered by EventBridge Scheduler at 07:00 Europe/London.
+A **daily serverless job-radar** on AWS Lambda (arm64), split into two functions with SQS between them. EventBridge Scheduler starts the crawler at 07:00 Europe/London.
 
-### Pipeline (`src/pipeline.ts`)
+```text
+Scheduler → crawler (Go) → SQS job-radar-jobs → processor (Node) → DynamoDB / Claude / Sheets / Telegram
+                                   └─ after 3 failed deliveries → job-radar-jobs-dlq (alarm)
+```
 
-The core orchestration: `runPipeline()` wires up all stages via `PipelineDeps` and returns a `PipelineSummary`. Stages in order:
+### Contracts (`contracts/`)
 
-1. **Crawl** (`src/crawl.ts`) — fetches job postings from Greenhouse, Ashby and Workable APIs for each company in `config/companies.json`
-2. **Filter** (`src/filter.ts`) — `matchJob()` is a pure function: rejects jobs older than 7 days, checks title/location/skill keywords from `config/profile.json`, returns a keyword score (40 + 10×skills, capped at 100)
-3. **Dedup** — strips duplicate URLs within one crawl run
-4. **Claim** (`src/seen.ts`) — DynamoDB conditional `PutItem` with `attribute_not_exists(job_key)`: atomic check-and-mark; a job is processed at most once across runs (TTL 40 days). `memorySeenStore` is used for local/dry-run.
-5. **AI score** (`src/scoring.ts`) — sends each new job + resume JSON to Claude via `src/llm.ts`. Returns `score 0–100`, one of `apply_as_is | tailor_resume | skip`, advice text, and gaps. Concurrency is capped at 3; per-run cap defaults to 50 jobs. Per-job failures are non-fatal; a whole-scorer failure falls back to keyword scores.
-6. **Write** (`src/sheets.ts`) — appends rows to Google Sheets. If this fails, the DynamoDB claims are released so the next run retries.
-7. **Notify** (`src/notify.ts`) — sends a Telegram message. Failure here is a warning, not a run failure.
+JSON Schemas are the source of truth for everything crossing a function boundary: `job-matched.v1` (SQS body, one message per job), `crawler-request.v1`, `crawler-response.v1`, `processor-response.v1` (AWS `SQSBatchResponse`). `contracts/fixtures/<contract>.v<N>.valid-*.json` must be accepted and `invalid-*` rejected by **both** implementations. Changing a contract: see `contracts/README.md` (optional field = same version, consumer first; anything else = new version).
 
-### Lambda entry point (`src/handler.ts`)
+### Crawler (`crawler/`, Go)
 
-Top-level `await` at module scope performs all init (SSM parameter reads, Google key validation, resume parse) **at cold start** so a misconfiguration fails immediately with a clear error. Warm invocations reuse cached state. Accepts `{ dryRun?: boolean }` as the event payload.
+`run.Run()` (`internal/run`) is crawl → filter → dedup by URL → sort by score → publish.
+
+1. **Crawl** (`internal/crawl`, `internal/ats`) — Greenhouse, Ashby and Workable board APIs for each company in `internal/config/companies.json`, 4 at a time. A failing board is a warning; every board failing is an error.
+2. **Filter** (`internal/filter`) — `MatchJob()` is pure: rejects jobs older than 7 days, whole-word keyword match on title/location/skills from `internal/config/profile.json`, score 40 + 10×skills capped at 100. RE2 has no lookarounds, so `containsWord` scans for ASCII `[a-z0-9]` neighbours by hand.
+3. **Publish** (`internal/queue`) — validates every message against the contract, `SendMessageBatch` in chunks of 10, retries entries SQS failed on its side once; anything left is an error (Lambda's async retry re-crawls; the processor's claim drops repeats). Dry run (`{"dryRun": true}`) sends nothing.
+
+`cmd/lambda` is the function (`provided.al2023`, binary `bootstrap`, env `QUEUE_URL`); `cmd/local` runs it on your machine (`-print` writes NDJSON to stdout, `-send` really sends). Config is embedded with `go:embed` and validated at cold start.
+
+### Processor (`src/`, Node.js 24)
+
+`processBatch()` (`src/process.ts`) handles one SQS batch:
+
+1. **Parse** — each body with the Zod `JobMatchedV1Schema` (`src/contracts.ts`). An invalid message is a batch item failure (retried, then DLQ); duplicates within the batch are merged.
+2. **Claim** (`src/seen.ts`) — DynamoDB conditional `PutItem`: `attribute_not_exists(job_key) OR (status = pending AND claimed_at < now − CLAIM_STALE_SECONDS)`. Rows without `status` (older ones) count as done. TTL 40 days. `memorySeenStore` for local/dry-run.
+3. **AI score** (`src/scoring.ts`) — each new job + resume JSON to Claude via `src/llm.ts`: score 0–100, `apply_as_is | tailor_resume | skip`, advice, gaps. Concurrency 3 per batch. A daily budget (`src/budget.ts`: one atomic counter row `llm-budget#<UTC date>` in the seen table) caps calls at `LLM_MAX_JOBS` per day across batches and redeliveries; jobs over it are written without an AI score. Per-job failures are warnings; a whole-scorer or budget failure falls back to keyword scores.
+4. **Write** (`src/sheets.ts`) — append rows to Google Sheets. On failure the claims are released and the batch **throws** a `BatchError` (whole batch redelivered, error alarm); the handler logs `batch failed` with the tokens already spent.
+5. **Confirm** — `UpdateItem status = done`. A failure is a warning (worst case: a duplicate row later).
+6. **Notify** (`src/notify.ts`) — Telegram summary. Failure is a warning.
+
+`src/handler.ts`: top-level `await` performs all init (SSM reads, Google key validation, resume parse) **at cold start**. The invoke phase takes an `SQSEvent` and returns `{ batchItemFailures }`. `{"Records": []}` exercises the cold start only (deploy smoke test).
 
 ### Configuration
 
-- `config/companies.json` — list of `{ ats, slug }` objects; `ats` is one of `greenhouse | ashby | workable`
-- `config/profile.json` — keyword lists (`titleKeywords`, `excludeTitleKeywords`, `skillKeywords`, `locations`) and `minScore`
-- `config/resume.example.json` — example schema; real resume lives in SSM Parameter Store (never in the repo)
-
-Both JSON configs are validated with Zod at startup.
-
-### LLM client (`src/llm.ts`)
-
-Plain `fetch` to the Anthropic Messages API — no SDK. Uses structured outputs (`output_config.format.type = "json_schema"`), `thinking: disabled`, `effort: "low"`. Retries 2× with 1 s base delay. The `Llm` interface is a single `json()` method, making it easy to stub in tests.
+- `crawler/internal/config/companies.json` — `{ ats, slug }` list; `ats` is `greenhouse | ashby | workable`, slug `^[A-Za-z0-9._-]+$`
+- `crawler/internal/config/profile.json` — `titleKeywords`, `excludeTitleKeywords`, `skillKeywords`, `locations`, `minScore`
+- `config/resume.example.json` — example schema; the real resume lives in SSM Parameter Store (never in the repo)
 
 ### Infrastructure (`infra/`)
 
-Terraform in `infra/` (S3 state with native locking). `infra/bootstrap/` is one-time setup (state bucket, OIDC provider, CI roles). Pull requests get a plan comment; merges to main apply and run a dry-run smoke test via GitHub Actions.
+Terraform (S3 state with native locking): `lambda.tf` (both functions, event source mapping: batch 100, window 60 s, `ReportBatchItemFailures`, max concurrency 2), `sqs.tf` (queue: visibility 6× processor timeout, DLQ after `max_receive_count`), `iam.tf` (one role per function), `alarms.tf` (Errors per function + DLQ). `infra/bootstrap/` is one-time setup (state bucket, OIDC provider, CI roles), applied by hand — CI cannot widen its own permissions, so new AWS resource types need a bootstrap apply first. PRs get a plan comment; merges to main apply and smoke-test both functions.
 
 ### Key design constraints
 
-- **No AWS SDK for Claude, Sheets, or Telegram** — raw `fetch` only; keeps the Lambda bundle under 1 MB.
-- **LLM runs after dedup** — cost scales with new jobs (~a few/day), not the full crawl (~hundreds).
+- **No AWS SDK for Claude, Sheets, or Telegram** — raw `fetch` only; the processor bundle stays under 1 MB.
+- **LLM runs after the claim** — cost scales with new jobs (~a few/day), not the crawl (thousands).
+- **The crawler has no secrets and no table access** — only `sqs:SendMessage`.
 - **Resume is validated JSON in SSM** — a parse error fails the cold start, not mid-run. No PII enters Terraform state.
-- **DynamoDB on provisioned 1 RCU / 5 WCU** — stays inside the always-free tier.
-- **SSM Standard Parameters** — free; secrets never appear in Terraform state or GitHub secrets.
+- **DynamoDB on provisioned 1 RCU / 5 WCU**; **SSM Standard Parameters**; **SQS** idle polling stays inside the free tier.
 
 ## Code conventions
 
-- TypeScript strict mode; `npm run typecheck && npm run lint && npm test` must pass before a task is done.
-- Validate all external data (ATS API responses, SSM values, LLM output) with Zod at the boundary; inside the pipeline trust the types.
-- Every outbound `fetch` has a timeout (`AbortSignal.timeout(...)`); no unbounded waits inside Lambda.
-- Error handling: per-job failures are caught and counted in `PipelineSummary`;
-- Logging: structured JSON via AWS Logger; never log resume content, prompts, API keys or full LLM responses.
-- No new runtime dependencies without a reason — bundle must stay < 1 MB.
+- Before a task is done: `npm run typecheck && npm run lint && npm test`, and for Go `gofmt -l crawler` (empty), `go vet ./...`, `go test ./...` in `crawler/`.
+- Validate all external data at the boundary: ATS responses (Go: pointer fields + required checks), SSM values, SQS bodies and LLM output (Zod). Inside each function trust the types.
+- Every outbound call has a timeout: `AbortSignal.timeout(...)` in Node, a `context.WithTimeout` per request in Go. No unbounded waits inside Lambda.
+- HTTP rules are the same in both languages (`src/lib/http.ts`, `crawler/internal/httpx`): 15 s per request, 2 retries with full-jitter backoff (base 500 ms), `Retry-After` honoured, retry only 408/429/5xx/network/timeout, error message = status + label + first 500 bytes of the body, user-agent `job-radar/0.1 (personal project)`.
+- Error handling: per-job failures are caught and counted; per-board failures in the crawler are warnings.
+- Logging: structured JSON (Powertools Logger in Node, `log/slog` JSON in Go); never log resume content, prompts, API keys, job descriptions, message bodies or full LLM responses.
+- No new runtime dependencies without a reason — processor bundle < 1 MB, crawler binary < 20 MB. Go test-only dependencies stay in `_test.go` files or `schematest`.
 
 ## Testing
 
-- Tests live in the top-level `test/` folder as `test/*.test.ts` (vitest), not next to the source in `src/`. Shared helpers are in `test/helpers.ts`.
-- Stub external services through `PipelineDeps` and the `Llm` interface, not by mocking `fetch` globally.
-- Pure functions (`matchJob`, dedup) get table-driven tests.
+- Node tests live in `test/**/*.test.ts` (vitest); Go tests next to the code (`*_test.go`), table-driven.
+- Stub external services through `ProcessDeps`, the `Llm` interface and `SeenStore` (Node) or `run.Deps`, `ats.Source`, `queue.SQSAPI` and `httptest` (Go) — not by mocking `fetch` globally.
+- Pure functions (`MatchJob`, dedup, `htmltext.ToText`) get table-driven tests.
+- Contract tests: `test/contracts.test.ts` (fixtures + Zod vs JSON Schema drift check) and `crawler/internal/contract`, `crawler/internal/run` (fixtures and real `Run` output validated against the schema files).
