@@ -1,0 +1,20 @@
+{
+  "contract": "job-matched",
+  "version": 1,
+  "runId": "6f1c2d3e-0000-4000-8000-000000000001",
+  "crawledAt": "2026-11-27T07:00:03.512Z",
+  "job": {
+    "source": "greenhouse",
+    "company": "stripe",
+    "id": "8172487",
+    "title": "Backend Engineer",
+    "location": "London",
+    "url": "https://stripe.com/jobs/search?gh_jid=8172487",
+    "description": "We use TypeScript and AWS.",
+    "updatedAt": "2026-11-25T23:02:27Z"
+  },
+  "match": {
+    "score": 60,
+    "reasons": ["title: backend", "skills: typescript, aws"]
+  }
+}

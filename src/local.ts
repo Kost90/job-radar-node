@@ -1,10 +1,13 @@
+// Runs the processor on your machine with jobs from the Go crawler:
+//   go run -C crawler ./cmd/local -print | npm run dev -- --dry-run   -> claims in memory, writes nothing
+//   go run -C crawler ./cmd/local -print | npm run dev                -> writes to the real sheet
+//   npm run dev -- --input jobs.ndjson [--dry-run]
 import { DynamoDBClient } from '@aws-sdk/client-dynamodb';
-import { companies, sources } from './config.ts';
 import { googleTokenProvider, parseServiceAccountKey } from './lib/google-auth.ts';
-import { runPipeline } from './pipeline.ts';
-import { profile } from './profile.ts';
+import { readRecords } from './lib/ndjson.ts';
+import { type ProcessDeps, processBatch } from './process.ts';
 import { dynamoSeenStore, memorySeenStore } from './seen.ts';
-import { sheetsSink } from './sheets.ts';
+import { type JobSink, sheetsSink } from './sheets.ts';
 
 const env = (name: string) => {
   const value = process.env[name];
@@ -13,41 +16,36 @@ const env = (name: string) => {
 };
 
 const dryRun = process.argv.includes('--dry-run');
-const key = parseServiceAccountKey(env('GOOGLE_SA_KEY'));
-const sink = sheetsSink({
-  spreadsheetId: env('SPREADSHEET_ID'),
-  sheetName: process.env.SHEET_NAME ?? 'Jobs',
-  getToken: googleTokenProvider(key, 'https://www.googleapis.com/auth/spreadsheets'),
-});
+const records = await readRecords(process.argv);
 
-const tableName = env('TABLE_NAME');
-const environment = env('ENVIRONMENT');
+const deps = async (): Promise<ProcessDeps> => {
+  if (dryRun) {
+    const sink: JobSink = { append: async () => {}, existingIds: async () => new Set() };
+    return { seen: memorySeenStore(), sink };
+  }
+  const key = parseServiceAccountKey(env('GOOGLE_SA_KEY'));
+  const sink = sheetsSink({
+    spreadsheetId: env('SPREADSHEET_ID'),
+    sheetName: process.env.SHEET_NAME ?? 'Jobs',
+    getToken: googleTokenProvider(key, 'https://www.googleapis.com/auth/spreadsheets'),
+  });
+  const seen =
+    process.env.ENVIRONMENT !== 'development' && process.env.TABLE_NAME
+      ? dynamoSeenStore({ client: new DynamoDBClient({}), tableName: process.env.TABLE_NAME })
+      : memorySeenStore(await sink.existingIds(), (job) => job.id);
+  return { seen, sink };
+};
 
-const seen =
-  environment !== 'development' && tableName
-    ? dynamoSeenStore({ client: new DynamoDBClient({}), tableName })
-    : memorySeenStore(dryRun ? [] : await sink.existingIds(), (job) => job.id);
-
-const summary = await runPipeline(
-  {
-    companies,
-    sources,
-    profile,
-    seen,
-    sink,
-  },
-  { dryRun },
-);
+const { summary, written, batchItemFailures } = await processBatch(await deps(), records);
 
 console.table(
-  summary.top.map(({ job, score }) => ({
-    score,
-    company: job.company,
-    title: job.title,
-    location: job.location,
-  })),
+  written
+    .slice(0, 5)
+    .map(({ job, score }) => ({ score, company: job.company, title: job.title, location: job.location })),
 );
+for (const w of summary.warnings) console.warn(w);
 console.log(
-  `fetched ${summary.fetched}, matched ${summary.matched}, written ${summary.written}${dryRun ? ' (dry run)' : ''}`,
+  `received ${summary.received}, invalid ${summary.invalid}, duplicates ${summary.duplicates}, ` +
+    `written ${summary.written}${dryRun ? ' (dry run)' : ''}`,
 );
-for (const e of summary.errors) console.error(`FAILED ${e.company.ats}/${e.company.slug}: ${e.message}`);
+if (batchItemFailures.length > 0) process.exitCode = 1;

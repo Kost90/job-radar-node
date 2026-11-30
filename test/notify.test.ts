@@ -6,7 +6,6 @@ import { makeJob } from './helpers.ts';
 
 const m = (recommendation?: Recommendation): ScoredJob => ({
   job: makeJob(),
-  match: true,
   score: 50,
   reasons: [],
   ai: recommendation && { score: 70, recommendation, advice: '', gaps: [] },

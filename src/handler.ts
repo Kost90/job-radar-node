@@ -1,14 +1,14 @@
 import { Logger } from '@aws-lambda-powertools/logger';
 import { getParameter } from '@aws-lambda-powertools/parameters/ssm';
 import { DynamoDBClient } from '@aws-sdk/client-dynamodb';
-import type { Context } from 'aws-lambda';
+import type { Context, SQSBatchResponse } from 'aws-lambda';
 import * as z from 'zod/mini';
-import { companies, sources } from './config.ts';
+import { dynamoLlmBudget } from './budget.ts';
+import { SqsEventSchema } from './contracts.ts';
 import { parseServiceAccountKey, rotatingTokenProvider } from './lib/google-auth.ts';
 import { anthropic, costUsd } from './llm.ts';
 import { telegram } from './notify.ts';
-import { runPipeline } from './pipeline.ts';
-import { profile } from './profile.ts';
+import { BatchError, type BatchSummary, processBatch } from './process.ts';
 import { parseResume, resumeForPrompt } from './resume.ts';
 import { aiScorer } from './scoring.ts';
 import { dynamoSeenStore } from './seen.ts';
@@ -27,16 +27,26 @@ const env = z
     TELEGRAM_TOKEN_PARAM: z.optional(z.string()),
     TELEGRAM_CHAT_PARAM: z.optional(z.string()),
     LLM_MODEL: z._default(z.string(), 'claude-haiku-5-5'),
+    // LLM calls per UTC day, across every batch and redelivery
     LLM_MAX_JOBS: z._default(z.string().check(z.regex(/^\d+$/)), '50'),
+    // must exceed the function timeout (checked on the first invocation): a younger pending claim may
+    // still belong to a live invocation
+    CLAIM_STALE_SECONDS: z._default(
+      z.string().check(
+        z.regex(/^\d+$/),
+        z.refine((s) => Number(s) >= 60, 'must be at least 60'),
+      ),
+      '600',
+    ),
   })
   .parse(process.env); // a missing variable fails the cold start with a clear message
 
 const SHEETS_SCOPE = 'https://www.googleapis.com/auth/spreadsheets';
-const logger = new Logger({ serviceName: 'job-radar' });
-const seen = dynamoSeenStore({
-  client: new DynamoDBClient({}),
-  tableName: env.TABLE_NAME,
-});
+const logger = new Logger({ serviceName: 'job-radar-processor' });
+const dynamo = new DynamoDBClient({});
+const staleAfterSeconds = Number(env.CLAIM_STALE_SECONDS);
+const seen = dynamoSeenStore({ client: dynamo, tableName: env.TABLE_NAME, staleAfterSeconds });
+const budget = dynamoLlmBudget({ client: dynamo, tableName: env.TABLE_NAME, maxPerDay: Number(env.LLM_MAX_JOBS) });
 
 // Powertools caches the value for 15 minutes: warm invocations skip SSM, a rotated key arrives without a redeploy
 const secret = (name: string) => async () => {
@@ -98,57 +108,54 @@ await Promise.all([
 
 // ---- invoke phase ----
 
-const EventSchema = z.object({ dryRun: z.optional(z.boolean()) });
+/**
+ * SQS event source mapping with ReportBatchItemFailures: the request is an SQSEvent whose bodies are
+ * job-matched messages (contracts/job-matched.v1), the response is contracts/processor-response.v1.
+ * {"Records": []} only exercises the cold start; the deploy smoke test sends it.
+ */
+let timeoutChecked = false;
 
-export const handler = async (event: unknown, context: Context) => {
+export const handler = async (event: unknown, context: Context): Promise<SQSBatchResponse> => {
   logger.addContext(context);
-  const { dryRun = false } = EventSchema.parse(event ?? {});
-
-  const summary = await runPipeline(
-    { companies, sources, profile, seen, sink, scorer, notifier, sheetUrl },
-    { dryRun },
-  );
-
-  for (const e of summary.errors) {
-    logger.warn('company failed', {
-      ats: e.company.ats,
-      slug: e.company.slug,
-      error: e.message,
-    });
+  if (!timeoutChecked) {
+    // at the start of an invocation the remaining time is about the function timeout; a stale window
+    // shorter than that would let a redelivery take over the claim of an invocation still running
+    if (staleAfterSeconds * 1000 <= context.getRemainingTimeInMillis()) {
+      throw new Error(`CLAIM_STALE_SECONDS (${staleAfterSeconds}) must exceed the function timeout`);
+    }
+    timeoutChecked = true;
   }
+  const { Records } = SqsEventSchema.parse(event); // not an SQS event: fail loudly
+
+  let result: Awaited<ReturnType<typeof processBatch>>;
+  try {
+    result = await processBatch({ seen, sink, scorer, budget, notifier, sheetUrl }, Records);
+  } catch (err) {
+    if (err instanceof BatchError) {
+      for (const w of err.summary.warnings) logger.warn(w);
+      // the tokens of a failed attempt are spent too: log them before SQS delivers the batch again
+      logger.error('batch failed', { ...numbers(err.summary), error: err.message });
+    }
+    throw err;
+  }
+
+  const { summary, batchItemFailures } = result;
   for (const w of summary.warnings) logger.warn(w);
-  const { fetched, matched, written, aiScored, notified, usage } = summary;
-  // one line per run with the numbers for the README and for CloudWatch Logs Insights
-  logger.info('run finished', {
-    fetched,
-    matched,
-    written,
-    aiScored,
-    notified,
-    dryRun,
-    failed: summary.errors.length,
-    inputTokens: usage.inputTokens,
-    outputTokens: usage.outputTokens,
-    llmCostUsd: Number(costUsd(usage).toFixed(5)),
-  });
-
-  if (summary.errors.length > 0 && summary.errors.length === companies.length) {
-    throw new Error('Every company failed, see the warnings above'); // marks the invocation as failed
-  }
-  return {
-    fetched,
-    matched,
-    written,
-    dryRun,
-    aiScored,
-    notified,
-    top: summary.top.map(({ job, score, ai }) => ({
-      score,
-      aiScore: ai?.score,
-      recommendation: ai?.recommendation,
-      company: job.company,
-      title: job.title,
-      url: job.url,
-    })),
-  };
+  // one line per batch with the numbers for the README and for CloudWatch Logs Insights
+  logger.info('batch finished', numbers(summary));
+  return { batchItemFailures };
 };
+
+const numbers = (s: BatchSummary) => ({
+  received: s.received,
+  invalid: s.invalid,
+  duplicates: s.duplicates,
+  written: s.written,
+  aiScored: s.aiScored,
+  notified: s.notified,
+  // the crawler run(s) the messages came from, to follow one day through both log groups
+  runIds: s.runIds,
+  inputTokens: s.usage.inputTokens,
+  outputTokens: s.usage.outputTokens,
+  llmCostUsd: Number(costUsd(s.usage).toFixed(5)),
+});

@@ -1,5 +1,3 @@
-# ---- Lambda execution role ----
-
 data "aws_iam_policy_document" "lambda_assume" {
   statement {
     actions = ["sts:AssumeRole"]
@@ -11,21 +9,62 @@ data "aws_iam_policy_document" "lambda_assume" {
   }
 }
 
-resource "aws_iam_role" "lambda" {
-  name               = "${var.name}-lambda"
+# ---- crawler role: write its logs, send to the jobs queue. No secrets, no table. ----
+
+resource "aws_iam_role" "crawler" {
+  name               = "${local.crawler_name}-lambda"
   assume_role_policy = data.aws_iam_policy_document.lambda_assume.json
 }
 
-data "aws_iam_policy_document" "lambda" {
+data "aws_iam_policy_document" "crawler" {
   statement {
     sid       = "Logs"
     actions   = ["logs:CreateLogStream", "logs:PutLogEvents"]
-    resources = ["${aws_cloudwatch_log_group.lambda.arn}:*"]
+    resources = ["${aws_cloudwatch_log_group.crawler.arn}:*"]
+  }
+
+  statement {
+    sid       = "SendJobs"
+    actions   = ["sqs:SendMessage"] # SendMessageBatch is authorized as SendMessage
+    resources = [aws_sqs_queue.jobs.arn]
+  }
+}
+
+resource "aws_iam_role_policy" "crawler" {
+  name   = "runtime"
+  role   = aws_iam_role.crawler.id
+  policy = data.aws_iam_policy_document.crawler.json
+}
+
+# ---- processor role: read the queue, the seen table, the secrets ----
+
+resource "aws_iam_role" "processor" {
+  name               = "${local.processor_name}-lambda"
+  assume_role_policy = data.aws_iam_policy_document.lambda_assume.json
+}
+
+data "aws_iam_policy_document" "processor" {
+  statement {
+    sid       = "Logs"
+    actions   = ["logs:CreateLogStream", "logs:PutLogEvents"]
+    resources = ["${aws_cloudwatch_log_group.processor.arn}:*"]
+  }
+
+  # what the event source mapping does on the function's behalf
+  statement {
+    sid = "ReceiveJobs"
+    actions = [
+      "sqs:ReceiveMessage",
+      "sqs:DeleteMessage",
+      "sqs:ChangeMessageVisibility",
+      "sqs:GetQueueAttributes",
+    ]
+    resources = [aws_sqs_queue.jobs.arn]
   }
 
   statement {
     sid       = "SeenTable"
-    actions   = ["dynamodb:PutItem", "dynamodb:DeleteItem"]
+    actions   = ["dynamodb:PutItem", "dynamodb:DeleteItem", "dynamodb:UpdateItem"] # UpdateItem: confirm (pending → done)
     resources = [aws_dynamodb_table.seen.arn]
   }
 
@@ -48,13 +87,13 @@ data "aws_iam_policy_document" "lambda" {
   }
 }
 
-resource "aws_iam_role_policy" "lambda" {
+resource "aws_iam_role_policy" "processor" {
   name   = "runtime"
-  role   = aws_iam_role.lambda.id
-  policy = data.aws_iam_policy_document.lambda.json
+  role   = aws_iam_role.processor.id
+  policy = data.aws_iam_policy_document.processor.json
 }
 
-# ---- Scheduler role: may only invoke this one function ----
+# ---- Scheduler role: may only invoke the crawler ----
 
 data "aws_iam_policy_document" "scheduler_assume" {
   statement {
@@ -82,7 +121,7 @@ resource "aws_iam_role" "scheduler" {
 data "aws_iam_policy_document" "scheduler" {
   statement {
     actions   = ["lambda:InvokeFunction"]
-    resources = [aws_lambda_function.this.arn]
+    resources = [aws_lambda_function.crawler.arn]
   }
 }
 

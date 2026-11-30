@@ -1,10 +1,10 @@
 import { z } from 'zod/mini';
-import type { Job } from './ats/types.ts';
-import type { MatchResult } from './filter.ts';
+import type { Job } from './contracts.ts';
 import type { FetchFn } from './lib/http.ts';
 import type { AiVerdict } from './scoring.ts';
 
-export type ScoredJob = { job: Job; ai?: AiVerdict } & MatchResult;
+/** A job from the queue: the crawler's keyword score, and the LLM's verdict once it has one. */
+export type ScoredJob = { job: Job; score: number; reasons: string[]; ai?: AiVerdict };
 
 export interface JobSink {
   append(jobs: ScoredJob[]): Promise<void>;

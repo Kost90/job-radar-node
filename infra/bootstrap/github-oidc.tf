@@ -119,6 +119,10 @@ data "aws_iam_policy_document" "plan" {
       "lambda:GetFunction*",
       "lambda:ListVersionsByFunction",
       "lambda:ListTags",
+      "lambda:GetEventSourceMapping",
+      "lambda:ListEventSourceMappings",
+      "sqs:GetQueueAttributes",
+      "sqs:ListQueueTags",
       "dynamodb:Describe*",
       "dynamodb:ListTagsOfResource",
       "logs:DescribeLogGroups",
@@ -168,6 +172,57 @@ data "aws_iam_policy_document" "apply" {
     sid       = "Lambda"
     actions   = ["lambda:*"]
     resources = ["arn:aws:lambda:${local.arn_prefix}:function:${var.project_name}*"]
+  }
+
+  # SQS → processor. Create has no resource type (Resource "*"); the condition keeps it to project functions.
+  statement {
+    sid       = "CreateEventSourceMapping"
+    actions   = ["lambda:CreateEventSourceMapping"]
+    resources = ["*"]
+
+    condition {
+      test     = "ArnLike"
+      variable = "lambda:FunctionArn"
+      values   = ["arn:aws:lambda:${local.arn_prefix}:function:${var.project_name}*"]
+    }
+  }
+
+  statement {
+    sid = "ManageEventSourceMappings"
+    actions = [
+      "lambda:GetEventSourceMapping",
+      "lambda:UpdateEventSourceMapping",
+      "lambda:DeleteEventSourceMapping",
+    ]
+    resources = ["arn:aws:lambda:${local.arn_prefix}:event-source-mapping:*"]
+
+    condition {
+      test     = "ArnLike"
+      variable = "lambda:FunctionArn"
+      values   = ["arn:aws:lambda:${local.arn_prefix}:function:${var.project_name}*"]
+    }
+  }
+
+  # the provider's default_tags; tagging has no lambda:FunctionArn key, and a mapping's ARN is a UUID
+  statement {
+    sid       = "TagEventSourceMappings"
+    actions   = ["lambda:TagResource", "lambda:UntagResource", "lambda:ListTags"]
+    resources = ["arn:aws:lambda:${local.arn_prefix}:event-source-mapping:*"]
+  }
+
+  statement {
+    sid = "Queues"
+    actions = [
+      "sqs:CreateQueue",
+      "sqs:DeleteQueue",
+      "sqs:GetQueueAttributes",
+      "sqs:SetQueueAttributes",
+      "sqs:GetQueueUrl",
+      "sqs:ListQueueTags",
+      "sqs:TagQueue",
+      "sqs:UntagQueue",
+    ]
+    resources = ["arn:aws:sqs:${local.arn_prefix}:${var.project_name}*"]
   }
 
   statement {
@@ -267,6 +322,7 @@ data "aws_iam_policy_document" "apply" {
       "kms:DescribeKey",
       "kms:ListAliases",
       "cloudwatch:DescribeAlarms",
+      "lambda:ListEventSourceMappings",
     ]
     resources = ["*"]
   }

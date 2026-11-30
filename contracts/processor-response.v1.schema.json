@@ -1,0 +1,22 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/Kost90/job-radar-node/contracts/processor-response.v1.schema.json",
+  "title": "processor-response v1",
+  "description": "AWS SQSBatchResponse returned by the processor (event source mapping with ReportBatchItemFailures). Listed messages return to the queue; after maxReceiveCount they go to the DLQ. The request is the AWS SQSEvent whose Records[].body is a job-matched message.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["batchItemFailures"],
+  "properties": {
+    "batchItemFailures": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["itemIdentifier"],
+        "properties": {
+          "itemIdentifier": { "description": "SQS messageId", "type": "string", "minLength": 1 }
+        }
+      }
+    }
+  }
+}

@@ -1,0 +1,22 @@
+{
+  "runId": "6f1c2d3e-0000-4000-8000-000000000001",
+  "dryRun": false,
+  "fetched": 4210,
+  "matched": 3,
+  "enqueued": 3,
+  "failedCompanies": [
+    {
+      "ats": "greenhouse",
+      "slug": "broken-board",
+      "error": "HTTP 404 for https://boards-api.greenhouse.io/v1/boards/broken-board/jobs?content=true: not found"
+    }
+  ],
+  "top": [
+    {
+      "score": 70,
+      "company": "stripe",
+      "title": "Backend Engineer",
+      "url": "https://stripe.com/jobs/search?gh_jid=8172487"
+    }
+  ]
+}
