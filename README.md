@@ -67,9 +67,9 @@ Run locally
 ```bash
 npm ci
 cp .env.example .env # fill in; RESUME_FILE points to a resume.json outside the repo
-npm run crawl                                  # Go crawler, dry run: prints the best matches
-go run -C crawler ./cmd/local -print > jobs.ndjson   # the messages it would send, one per line
-npm run dev -- --input jobs.ndjson --dry-run   # Node processor on them: claims in memory, writes nothing
+npm run crawl                                  # Go crawler, dry run: prints the best matches, saves them to jobs.ndjson
+npm run crawl:score                            # crawl, then (only if it succeeded) the dry run below
+npm run dev -- --input jobs.ndjson --dry-run   # Node processor + AI scoring: claims in memory, results to results-dd-mm-yyyy.ndjson
 go run -C crawler ./cmd/local -print | npm run dev -- --dry-run   # the same, piped
 npm run try:llm -- --input jobs.ndjson         # prompt playground, writes nothing
 npm test && npm run test:crawler

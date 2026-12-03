@@ -15,8 +15,10 @@ npm run build                   # processor bundle via scripts/build.mjs -> dist
 npm run build:crawler           # crawler binary via scripts/build-crawler.mjs -> crawler/dist/bootstrap
 npm run package                 # build + zip the processor
 
-npm run crawl                   # Go crawler locally, dry run (sends nothing)
-go run -C crawler ./cmd/local -print | npm run dev -- --dry-run   # crawler -> processor, writes nothing
+npm run crawl                   # Go crawler locally, dry run (sends nothing); saves matches to jobs.ndjson
+npm run crawl:score             # crawl && processor dry run on jobs.ndjson -> results-dd-mm-yyyy.ndjson
+npm run dev -- --input jobs.ndjson --dry-run   # processor + AI scoring, claims in memory, results to results-dd-mm-yyyy.ndjson
+go run -C crawler ./cmd/local -print | npm run dev -- --dry-run   # the same, piped
 npm run dev -- --input jobs.ndjson   # processor on saved messages, writes to the real sheet
 npm run try:llm -- --input jobs.ndjson   # LLM prompt playground; writes nothing
 ```
