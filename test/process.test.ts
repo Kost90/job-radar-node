@@ -238,7 +238,27 @@ describe('processBatch', () => {
       written: 0,
       usage: { inputTokens: 10, outputTokens: 5 },
       runIds: ['run-1'],
+      // the jobs were scored but not written: the dashboard splits the tokens by this
+      byRun: [{ runId: 'run-1', written: 0, aiScored: 1 }],
     });
+  });
+
+  it('counts written and AI-scored jobs per crawler run when a batch mixes runs', async () => {
+    const fromRun = (runId: string, id: string, score: number) => ({ ...msg(id, score), runId });
+    const records = [
+      record(fromRun('run-1', '1', 90)),
+      record(fromRun('run-2', '2', 80)),
+      record(fromRun('run-2', '3', 70)),
+      record(fromRun('run-2', '1', 90)), // the same job from the other run: kept with the first run
+      record(fromRun('run-3', '4', 10)), // lowest score: the daily budget of 3 leaves it unscored
+    ];
+    const { summary } = await processBatch(deps({ budget: memoryLlmBudget(3) }), records);
+    expect(summary.runIds).toEqual(['run-1', 'run-2', 'run-3']);
+    expect(summary.byRun).toEqual([
+      { runId: 'run-1', written: 1, aiScored: 1 },
+      { runId: 'run-2', written: 2, aiScored: 2 },
+      { runId: 'run-3', written: 1, aiScored: 0 }, // written with its keyword score
+    ]);
   });
 
   it('wraps an AggregateError when both the append and the release fail', async () => {

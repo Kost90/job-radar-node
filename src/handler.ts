@@ -161,6 +161,8 @@ const numbers = (s: BatchSummary) => ({
   notified: s.notified,
   // the crawler run(s) the messages came from, to follow one day through both log groups
   runIds: s.runIds,
+  // the same split per run, for the dashboard's "last run" when one batch holds several runs
+  byRun: s.byRun,
   inputTokens: s.usage.inputTokens,
   outputTokens: s.usage.outputTokens,
   llmCostUsd: Number(costUsd(s.usage).toFixed(5)),

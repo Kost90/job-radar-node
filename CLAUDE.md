@@ -11,7 +11,7 @@ npm run lint                    # biome check (src, test, scripts, config, contr
 npm run lint:fix                # biome check --write
 npm test                        # Node tests (vitest), incl. contract tests
 npm run test:crawler            # Go tests: go test -C crawler ./...
-npm run build                   # processor bundle via scripts/build.mjs -> dist/ (budget 1 MB)
+npm run build                   # Node bundles via scripts/build.mjs -> dist/ (processor), dist-dashboard/ (budget 1 MB each)
 npm run build:crawler           # crawler binary via scripts/build-crawler.mjs -> crawler/dist/bootstrap
 npm run package                 # build + zip the processor
 
@@ -21,6 +21,7 @@ npm run dev -- --input jobs.ndjson --dry-run   # processor + AI scoring, claims 
 go run -C crawler ./cmd/local -print | npm run dev -- --dry-run   # the same, piped
 npm run dev -- --input jobs.ndjson   # processor on saved messages, writes to the real sheet
 npm run try:llm -- --input jobs.ndjson   # LLM prompt playground; writes nothing
+npm run dashboard -- --out dashboard.json   # dashboard.json from the real dashboard table; writes nothing
 ```
 
 The dev scripts load `.env` (copy from `.env.example`). On Windows, run vitest from a shell whose working directory starts with an uppercase `C:\`: with a lowercase `c:` vitest loads twice and every suite fails with "failed to find the current suite".
@@ -60,6 +61,10 @@ JSON Schemas are the source of truth for everything crossing a function boundary
 6. **Notify** (`src/notify.ts`) — Telegram summary. Failure is a warning.
 
 `src/handler.ts`: top-level `await` performs all init (SSM reads, Google key validation, resume parse) **at cold start**. The invoke phase takes an `SQSEvent` and returns `{ batchItemFailures }`. `{"Records": []}` exercises the cold start only (deploy smoke test).
+
+### Dashboard (`src/dashboard/`, Node.js 24; design in `docs/dashboard.md`)
+
+A third function, outside the pipeline: CloudWatch Logs subscription filters on the crawler's and processor's log groups invoke it. `handler.ts` merges summary lines and `platform.report` into `RUN` rows (`logs.ts`, `store.ts`), `rebuild.ts` recomputes today's and yesterday's `DAY` rows with the pure `buildDay()` / `buildDashboard()` (`build.ts`) and uploads `data/dashboard.json` (contract `dashboard.v1`) to S3 with an `If-Match` / `If-None-Match` write, retrying once on a conflict. The processor writes the `JOB` rows (`jobs.ts`). Bundle `dist-dashboard/`; S3 code must never be imported from `src/handler.ts`.
 
 ### Configuration
 

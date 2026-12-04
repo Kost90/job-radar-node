@@ -1,6 +1,15 @@
 import { type AttributeValue, type DynamoDBClient, PutItemCommand } from '@aws-sdk/client-dynamodb';
 import pLimit from 'p-limit';
-import { cutCodePoints, DASHBOARD_LIMITS } from '../contracts.ts';
+import * as z from 'zod/mini';
+import {
+  ATS_NAMES,
+  type AtsName,
+  cutCodePoints,
+  DASHBOARD_LIMITS,
+  RECOMMENDATIONS,
+  type Recommendation,
+} from '../contracts.ts';
+import { plainItem } from '../lib/dynamo-item.ts';
 import { jobKey } from '../seen.ts';
 import type { ScoredJob } from '../sheets.ts';
 
@@ -56,6 +65,68 @@ export function toJobItem({ job, score, reasons, ai }: ScoredJob, now: Date): Re
       recommendation: S(ai.recommendation),
       advice: S(cutCodePoints(ai.advice, DASHBOARD_LIMITS.advice)),
     }),
+  };
+}
+
+/** A `JOB` row as the dashboard Lambda reads it back: the reader of what toJobItem() writes. */
+const JobRowSchema = z.object({
+  kind: z.literal('JOB'),
+  id: z.string().check(z.minLength(1)),
+  date: z.iso.date(),
+  written_at: z.iso.datetime({ offset: true }),
+  expires_at: z.int(),
+  source: z.enum(ATS_NAMES),
+  company: z.string().check(z.minLength(1)),
+  title: z.string().check(z.minLength(1)),
+  location: z.string(),
+  url: z.string(),
+  keyword_score: z.int().check(z.gte(0), z.lte(100)),
+  skills: z.array(z.string()),
+  ai_score: z.optional(z.int().check(z.gte(0), z.lte(100))),
+  recommendation: z.optional(z.enum(RECOMMENDATIONS)),
+  advice: z.optional(z.string()),
+});
+
+export interface JobRow {
+  id: string;
+  date: string;
+  writtenAt: string;
+  expiresAt: number;
+  source: AtsName;
+  company: string;
+  title: string;
+  location: string;
+  url: string;
+  keywordScore: number;
+  skills: string[];
+  aiScore: number | null;
+  recommendation: Recommendation | null;
+  advice: string | null;
+}
+
+/** Throws on a row toJobItem() could not have written: the message names the key and the paths, never values. */
+export function fromJobItem(item: Record<string, AttributeValue>): JobRow {
+  const r = JobRowSchema.safeParse(plainItem(item));
+  if (!r.success) {
+    const issues = r.error.issues.slice(0, 5).map((i) => `${i.path.join('.')}: ${i.code}`);
+    throw new Error(`JOB row ${item.id?.S ?? '?'} is invalid (${issues.join('; ')})`);
+  }
+  const row = r.data;
+  return {
+    id: row.id,
+    date: row.date,
+    writtenAt: row.written_at,
+    expiresAt: row.expires_at,
+    source: row.source,
+    company: row.company,
+    title: row.title,
+    location: row.location,
+    url: row.url,
+    keywordScore: row.keyword_score,
+    skills: row.skills,
+    aiScore: row.ai_score ?? null,
+    recommendation: row.recommendation ?? null,
+    advice: row.advice ?? null,
   };
 }
 
