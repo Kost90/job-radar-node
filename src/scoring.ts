@@ -1,11 +1,10 @@
 import pLimit from 'p-limit';
 import * as z from 'zod/mini';
-import type { Job } from './contracts.ts';
+import { type Job, RECOMMENDATIONS, type Recommendation } from './contracts.ts';
 import { addUsage, type JsonSchema, type Llm, LlmError, type Usage } from './llm.ts';
 import type { ScoredJob } from './sheets.ts';
 
-export const RECOMMENDATIONS = ['apply_as_is', 'tailor_resume', 'skip'] as const;
-export type Recommendation = (typeof RECOMMENDATIONS)[number];
+export { RECOMMENDATIONS, type Recommendation };
 
 export interface AiVerdict {
   score: number;

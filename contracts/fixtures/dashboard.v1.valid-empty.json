@@ -1,0 +1,63 @@
+{
+  "contract": "dashboard",
+  "version": 1,
+  "generatedAt": "2026-12-03T07:02:10Z",
+  "totals": {
+    "fetched": 0,
+    "matched": 0,
+    "enqueued": 0,
+    "written": 0,
+    "aiScored": 0,
+    "failedBoards": 0
+  },
+  "lastRun": null,
+  "lambdas": {
+    "crawler": {
+      "invocations": 0,
+      "failed": 0,
+      "coldStartSec": {
+        "last": null,
+        "min": null,
+        "max": null,
+        "avg": null
+      },
+      "durationSec": {
+        "last": null,
+        "min": null,
+        "max": null,
+        "avg": null
+      }
+    },
+    "processor": {
+      "invocations": 0,
+      "failed": 0,
+      "coldStartSec": {
+        "last": null,
+        "min": null,
+        "max": null,
+        "avg": null
+      },
+      "durationSec": {
+        "last": null,
+        "min": null,
+        "max": null,
+        "avg": null
+      }
+    }
+  },
+  "ai": {
+    "lastRun": {
+      "inputTokens": 0,
+      "outputTokens": 0,
+      "costUsd": 0
+    },
+    "total": {
+      "inputTokens": 0,
+      "outputTokens": 0,
+      "costUsd": 0
+    }
+  },
+  "recentJobs": [],
+  "skills": [],
+  "daily": []
+}
