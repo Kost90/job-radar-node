@@ -17,6 +17,9 @@ const codePoints = (s: string) => {
   return n;
 };
 
+/** The first `max` code points of `s`: counts the way the limits above do and never splits a surrogate pair. */
+export const cutCodePoints = (s: string, max: number) => (codePoints(s) <= max ? s : [...s].slice(0, max).join(''));
+
 /**
  * A string of `min` to `max` code points. The refine does the counting; the registered maxLength is only
  * what z.toJSONSchema prints, so the drift check in test/contracts.test.ts can compare the limit.

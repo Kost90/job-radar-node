@@ -30,8 +30,10 @@ const fetchMock = vi.fn<typeof fetch>(async (input) => {
 });
 
 const table = new Set<string>();
+const DASHBOARD_TABLE = 'job-radar-dashboard';
 const send = vi.spyOn(DynamoDBClient.prototype, 'send').mockImplementation(async (command: unknown) => {
-  if (command instanceof PutItemCommand) {
+  // dashboard rows are plain overwrites; only the seen table has the claim condition
+  if (command instanceof PutItemCommand && command.input.TableName !== DASHBOARD_TABLE) {
     const key = command.input.Item?.job_key?.S ?? '';
     if (table.has(key)) throw new ConditionalCheckFailedException({ message: 'exists', $metadata: {} });
     table.add(key);
@@ -52,6 +54,7 @@ const context = contextWith(300_000);
 
 beforeAll(async () => {
   vi.stubEnv('TABLE_NAME', 'job-radar-seen');
+  vi.stubEnv('DASHBOARD_TABLE_NAME', DASHBOARD_TABLE);
   vi.stubEnv('GOOGLE_KEY_PARAM', '/job-radar/google-key');
   vi.stubEnv('SPREADSHEET_ID', 'SHEET');
   vi.stubGlobal('fetch', fetchMock);
@@ -91,6 +94,11 @@ it('claims, appends and confirms valid messages; reports the invalid one', async
   expect(result).toEqual({ batchItemFailures: [{ itemIdentifier: 'bad' }] });
   expect(sheetsAppends()).toHaveLength(1);
   expect(send.mock.calls.some(([c]) => c instanceof UpdateItemCommand)).toBe(true); // confirm
+  const dashboardItems = send.mock.calls.flatMap(([c]) =>
+    c instanceof PutItemCommand && c.input.TableName === DASHBOARD_TABLE ? [c.input.Item] : [],
+  );
+  expect(dashboardItems.map((item) => item?.id?.S)).toEqual(['greenhouse#acme#1']);
+  expect(dashboardItems[0]?.kind).toEqual({ S: 'JOB' });
 });
 
 it('logs "batch failed" with the numbers when the sheet fails, then rethrows for a redelivery', async () => {
