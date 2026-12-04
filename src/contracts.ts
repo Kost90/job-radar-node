@@ -17,8 +17,31 @@ const codePoints = (s: string) => {
   return n;
 };
 
+/**
+ * A string of `min` to `max` code points. The refine does the counting; the registered maxLength is only
+ * what z.toJSONSchema prints, so the drift check in test/contracts.test.ts can compare the limit.
+ * Both come from the same `max`. (`min` is 0 or 1, where UTF-16 units and code points agree.)
+ */
+const text = (max: number, min: 0 | 1 = 0) =>
+  z
+    .string()
+    .check(
+      ...(min ? [z.minLength(min)] : []),
+      z.refine((s) => codePoints(s) <= max, `more than ${max} code points`),
+    )
+    .register(z.globalRegistry, { maxLength: max });
+
+/** The AI verdict's recommendation: the scorer's structured output and the dashboard both use it. */
+export const RECOMMENDATIONS = ['apply_as_is', 'tailor_resume', 'skip'] as const;
+export type Recommendation = (typeof RECOMMENDATIONS)[number];
+
 const nonEmpty = z.string().check(z.minLength(1));
+/**
+ * RFC 3339 with seconds, but no lower-case t/z and no leap second. dashboard.v1's timestamp pattern says
+ * the same; job-matched.v1's plain format "date-time" accepts those two, which the Go crawler never writes.
+ */
 const timestamp = z.iso.datetime({ offset: true });
+const httpUrl = z.string().check(z.regex(/^https?:\/\//));
 
 export const JobSchema = z.strictObject({
   source: z.enum(ATS_NAMES),
@@ -26,10 +49,8 @@ export const JobSchema = z.strictObject({
   id: nonEmpty,
   title: nonEmpty,
   location: z.string(),
-  url: z.string().check(z.regex(/^https?:\/\//)),
-  description: z
-    .string()
-    .check(z.refine((s) => codePoints(s) <= MAX_DESCRIPTION, `more than ${MAX_DESCRIPTION} code points`)),
+  url: httpUrl,
+  description: text(MAX_DESCRIPTION),
   updatedAt: timestamp,
 });
 
@@ -54,6 +75,96 @@ export const ProcessorResponseSchema = z.strictObject({
   batchItemFailures: z.array(z.strictObject({ itemIdentifier: nonEmpty })),
 });
 export type ProcessorResponse = z.infer<typeof ProcessorResponseSchema>;
+
+// contracts/dashboard.v1.schema.json: S3 data/dashboard.json, read by the public page.
+// Each const below mirrors one of the schema's $defs.
+
+/** Limits on public text, in code points: the producer cuts values to fit (e.g. with a code-point-safe slice). */
+export const DASHBOARD_LIMITS = { runId: 128, jobText: 300, advice: 1000 } as const;
+
+/** z.int() stops at Number.MAX_SAFE_INTEGER; the schema's count says the same with "maximum". */
+const count = z.int().check(z.gte(0));
+/** null: no value yet (no invocation, or no cold start) */
+const seconds = z.nullable(z.number().check(z.gte(0)));
+
+const CountsSchema = z.strictObject({
+  fetched: count,
+  matched: count,
+  enqueued: count,
+  written: count,
+  aiScored: count,
+  failedBoards: count,
+});
+
+const TimingSchema = z.strictObject({ last: seconds, min: seconds, max: seconds, avg: seconds });
+
+const LambdaStatsSchema = z.strictObject({
+  invocations: count,
+  failed: count,
+  coldStartSec: TimingSchema,
+  durationSec: TimingSchema,
+});
+
+const UsageSchema = z.strictObject({
+  inputTokens: count,
+  outputTokens: count,
+  costUsd: z.number().check(z.gte(0)),
+});
+
+/** Public: never add the verdict's gaps, the resume or the sheet URL here. */
+const DashboardJobSchema = z.strictObject({
+  date: z.iso.date(),
+  source: z.enum(ATS_NAMES),
+  company: text(DASHBOARD_LIMITS.jobText, 1),
+  title: text(DASHBOARD_LIMITS.jobText, 1),
+  location: text(DASHBOARD_LIMITS.jobText),
+  url: httpUrl,
+  keywordScore: z.int().check(z.gte(0), z.lte(100)),
+  aiScore: z.nullable(z.int().check(z.gte(0), z.lte(100))),
+  recommendation: z.nullable(z.enum(RECOMMENDATIONS)),
+  advice: z.nullable(text(DASHBOARD_LIMITS.advice)),
+  skills: z.array(z.string()),
+});
+
+const DashboardDaySchema = z.strictObject({
+  date: z.iso.date(),
+  counts: CountsSchema,
+  usage: UsageSchema,
+  crawler: LambdaStatsSchema,
+  processor: LambdaStatsSchema,
+});
+
+export const MAX_RECENT_JOBS = 30;
+
+export const DashboardV1Schema = z.strictObject({
+  contract: z.literal('dashboard'),
+  version: z.literal(1),
+  generatedAt: timestamp,
+  totals: CountsSchema,
+  lastRun: z.nullable(
+    z.strictObject({
+      runId: text(DASHBOARD_LIMITS.runId, 1),
+      finishedAt: timestamp,
+      status: z.enum(['success', 'failed']),
+      counts: CountsSchema,
+    }),
+  ),
+  lambdas: z.strictObject({ crawler: LambdaStatsSchema, processor: LambdaStatsSchema }),
+  ai: z.strictObject({ lastRun: UsageSchema, total: UsageSchema }),
+  recentJobs: z.array(DashboardJobSchema).check(z.maxLength(MAX_RECENT_JOBS)),
+  /** written jobs per skill, most frequent first */
+  skills: z.array(z.strictObject({ name: nonEmpty, jobs: z.int().check(z.gte(1)) })),
+  /** oldest first */
+  daily: z.array(DashboardDaySchema),
+});
+
+export type DashboardV1 = z.infer<typeof DashboardV1Schema>;
+export type DashboardCounts = z.infer<typeof CountsSchema>;
+export type DashboardTiming = z.infer<typeof TimingSchema>;
+export type LambdaStats = z.infer<typeof LambdaStatsSchema>;
+export type DashboardUsage = z.infer<typeof UsageSchema>;
+export type DashboardJob = z.infer<typeof DashboardJobSchema>;
+export type DashboardDay = z.infer<typeof DashboardDaySchema>;
 
 /** The part of the AWS SQSEvent the processor reads. Not strict: AWS adds attributes over time. */
 export const SqsEventSchema = z.object({

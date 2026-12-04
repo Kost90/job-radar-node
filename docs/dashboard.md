@@ -54,6 +54,7 @@ Hash key `kind`, range key `id`, provisioned 5 RCU / 5 WCU, no TTL.
 - `recentJobs` holds the last 30; `daily` has one entry per UTC date.
 - Upload with `Cache-Control: max-age=300`.
 - Times are in seconds, cost in USD. `null` means "no value yet".
+- Cut public text to `DASHBOARD_LIMITS` (`src/contracts.ts`), counted in code points: job company, title and location 300, advice 1000, `runId` 128. Validate the document with `DashboardV1Schema` before uploading.
 
 ## Limits
 
@@ -68,153 +69,7 @@ The page is public. It publishes score, recommendation and advice. It does **not
 
 ## JSON schema: `dashboard.v1`
 
-To become `contracts/dashboard.v1.schema.json`.
-
-```json
-{
-  "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "https://github.com/Kost90/job-radar-node/contracts/dashboard.v1.schema.json",
-  "title": "dashboard v1",
-  "description": "Public data of the dashboard page: S3 data/dashboard.json.",
-  "type": "object",
-  "additionalProperties": false,
-  "required": ["contract", "version", "generatedAt", "totals", "lastRun", "lambdas", "ai", "recentJobs", "skills", "daily"],
-  "properties": {
-    "contract": { "const": "dashboard" },
-    "version": { "const": 1 },
-    "generatedAt": { "type": "string", "format": "date-time" },
-    "totals": { "$ref": "#/$defs/counts" },
-    "lastRun": {
-      "oneOf": [
-        { "type": "null" },
-        {
-          "type": "object",
-          "additionalProperties": false,
-          "required": ["runId", "finishedAt", "status", "counts"],
-          "properties": {
-            "runId": { "type": "string", "minLength": 1 },
-            "finishedAt": { "type": "string", "format": "date-time" },
-            "status": { "enum": ["success", "failed"] },
-            "counts": { "$ref": "#/$defs/counts" }
-          }
-        }
-      ]
-    },
-    "lambdas": {
-      "type": "object",
-      "additionalProperties": false,
-      "required": ["crawler", "processor"],
-      "properties": {
-        "crawler": { "$ref": "#/$defs/lambdaStats" },
-        "processor": { "$ref": "#/$defs/lambdaStats" }
-      }
-    },
-    "ai": {
-      "type": "object",
-      "additionalProperties": false,
-      "required": ["lastRun", "total"],
-      "properties": {
-        "lastRun": { "$ref": "#/$defs/usage" },
-        "total": { "$ref": "#/$defs/usage" }
-      }
-    },
-    "recentJobs": { "type": "array", "maxItems": 30, "items": { "$ref": "#/$defs/job" } },
-    "skills": {
-      "description": "Written jobs per skill, most frequent first",
-      "type": "array",
-      "items": {
-        "type": "object",
-        "additionalProperties": false,
-        "required": ["name", "jobs"],
-        "properties": {
-          "name": { "type": "string", "minLength": 1 },
-          "jobs": { "type": "integer", "minimum": 1 }
-        }
-      }
-    },
-    "daily": { "description": "Oldest first, for charts", "type": "array", "items": { "$ref": "#/$defs/day" } }
-  },
-  "$defs": {
-    "count": { "type": "integer", "minimum": 0 },
-    "seconds": { "type": ["number", "null"], "minimum": 0 },
-    "counts": {
-      "type": "object",
-      "additionalProperties": false,
-      "required": ["fetched", "matched", "enqueued", "written", "aiScored", "failedBoards"],
-      "properties": {
-        "fetched": { "$ref": "#/$defs/count" },
-        "matched": { "$ref": "#/$defs/count" },
-        "enqueued": { "$ref": "#/$defs/count" },
-        "written": { "$ref": "#/$defs/count" },
-        "aiScored": { "$ref": "#/$defs/count" },
-        "failedBoards": { "$ref": "#/$defs/count" }
-      }
-    },
-    "timing": {
-      "type": "object",
-      "additionalProperties": false,
-      "required": ["last", "min", "max", "avg"],
-      "properties": {
-        "last": { "$ref": "#/$defs/seconds" },
-        "min": { "$ref": "#/$defs/seconds" },
-        "max": { "$ref": "#/$defs/seconds" },
-        "avg": { "$ref": "#/$defs/seconds" }
-      }
-    },
-    "lambdaStats": {
-      "type": "object",
-      "additionalProperties": false,
-      "required": ["invocations", "failed", "coldStartSec", "durationSec"],
-      "properties": {
-        "invocations": { "$ref": "#/$defs/count" },
-        "failed": { "$ref": "#/$defs/count" },
-        "coldStartSec": { "$ref": "#/$defs/timing" },
-        "durationSec": { "$ref": "#/$defs/timing" }
-      }
-    },
-    "usage": {
-      "type": "object",
-      "additionalProperties": false,
-      "required": ["inputTokens", "outputTokens", "costUsd"],
-      "properties": {
-        "inputTokens": { "$ref": "#/$defs/count" },
-        "outputTokens": { "$ref": "#/$defs/count" },
-        "costUsd": { "type": "number", "minimum": 0 }
-      }
-    },
-    "job": {
-      "type": "object",
-      "additionalProperties": false,
-      "required": ["date", "source", "company", "title", "location", "url", "keywordScore", "aiScore", "recommendation", "advice", "skills"],
-      "properties": {
-        "date": { "type": "string", "format": "date" },
-        "source": { "enum": ["greenhouse", "ashby", "workable"] },
-        "company": { "type": "string", "minLength": 1 },
-        "title": { "type": "string", "minLength": 1 },
-        "location": { "type": "string" },
-        "url": { "type": "string", "pattern": "^https?://" },
-        "keywordScore": { "type": "integer", "minimum": 0, "maximum": 100 },
-        "aiScore": { "type": ["integer", "null"], "minimum": 0, "maximum": 100 },
-        "recommendation": { "enum": ["apply_as_is", "tailor_resume", "skip", null] },
-        "advice": { "type": ["string", "null"] },
-        "skills": { "type": "array", "items": { "type": "string" } }
-      }
-    },
-    "day": {
-      "type": "object",
-      "additionalProperties": false,
-      "required": ["date", "counts", "usage", "crawler", "processor"],
-      "properties": {
-        "date": { "type": "string", "format": "date" },
-        "counts": { "$ref": "#/$defs/counts" },
-        "usage": { "$ref": "#/$defs/usage" },
-        "crawler": { "$ref": "#/$defs/lambdaStats" },
-        "processor": { "$ref": "#/$defs/lambdaStats" }
-      }
-    }
-  }
-}
-```
+The schema is [`contracts/dashboard.v1.schema.json`](../contracts/dashboard.v1.schema.json), with fixtures in `contracts/fixtures/dashboard.v1.*.json`. The Node side is `DashboardV1Schema` in `src/contracts.ts`. Changes follow [`contracts/README.md`](../contracts/README.md).
 
 ## Example
 
@@ -289,13 +144,13 @@ To become `contracts/dashboard.v1.schema.json`.
 }
 ```
 
-The values are made up.
+The values are made up. The same document is the fixture `contracts/fixtures/dashboard.v1.valid-example.json`.
 
 ## Implementation steps
 
 Steps 1-5 make the data appear in S3 (first PR); steps 6-8 add the page (second PR).
 
-- [ ] **1. Contract.** `contracts/dashboard.v1.schema.json`, valid and invalid fixtures, Zod schema in `src/contracts.ts`, cases in `test/contracts.test.ts`.
+- [x] **1. Contract.** `contracts/dashboard.v1.schema.json`, valid and invalid fixtures, Zod schema in `src/contracts.ts`, cases in `test/contracts.test.ts`.
 - [ ] **2. Processor.** Optional `dashboard` dependency in `ProcessDeps` (`src/process.ts`) with a DynamoDB implementation, wired in `src/handler.ts`. A failed write is a warning.
 - [ ] **3. Dashboard Lambda.** `src/dashboard/` (handler, Zod parsing of log lines, pure `buildDashboard()`); second bundle in `scripts/build.mjs` with its own output folder; add `@aws-sdk/client-s3`.
 - [ ] **4. Terraform.** `infra/dashboard.tf` (table, function, role, log group, subscription filters), `infra/web.tf` (bucket, CloudFront, OAC, default root object), processor `PutItem` in `iam.tf`, the function in `alarms.tf`, outputs for bucket, distribution id and URL.

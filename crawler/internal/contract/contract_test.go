@@ -12,7 +12,8 @@ import (
 	"github.com/Kost90/job-radar-node/crawler/internal/contract/schematest"
 )
 
-var contracts = []string{"job-matched.v1", "crawler-request.v1", "crawler-response.v1", "processor-response.v1"}
+// dashboard.v1 has no Go side; it is listed so its fixtures are checked against the schema by a second validator.
+var contracts = []string{"job-matched.v1", "crawler-request.v1", "crawler-response.v1", "processor-response.v1", "dashboard.v1"}
 
 // The fixtures are what both implementations are tested against, so first make sure they say what
 // their names claim, according to the schemas themselves.
