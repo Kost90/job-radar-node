@@ -7,6 +7,7 @@
 import { readFile } from 'node:fs/promises';
 import { resolve } from 'node:path';
 import { DynamoDBClient } from '@aws-sdk/client-dynamodb';
+import { dynamoDashboardJobs } from './dashboard/jobs.ts';
 import { googleTokenProvider, parseServiceAccountKey } from './lib/google-auth.ts';
 import { readRecords } from './lib/ndjson.ts';
 import { ndjsonFileSink, resultsFileName } from './lib/results-file.ts';
@@ -53,11 +54,16 @@ const deps = async (): Promise<ProcessDeps> => {
     sheetName: process.env.SHEET_NAME ?? 'Jobs',
     getToken: googleTokenProvider(key, 'https://www.googleapis.com/auth/spreadsheets'),
   });
+  const useDynamo = process.env.ENVIRONMENT !== 'development';
+  const client = new DynamoDBClient({});
   const seen =
-    process.env.ENVIRONMENT !== 'development' && process.env.TABLE_NAME
-      ? dynamoSeenStore({ client: new DynamoDBClient({}), tableName: process.env.TABLE_NAME })
+    useDynamo && process.env.TABLE_NAME
+      ? dynamoSeenStore({ client, tableName: process.env.TABLE_NAME })
       : memorySeenStore(await sink.existingIds(), (job) => job.id);
-  return { seen, sink, scorer: await scorer() };
+  const dashboardTable = process.env.DASHBOARD_TABLE_NAME;
+  const dashboard =
+    useDynamo && dashboardTable ? dynamoDashboardJobs({ client, tableName: dashboardTable }) : undefined;
+  return { seen, sink, scorer: await scorer(), dashboard };
 };
 
 const { summary, written, batchItemFailures } = await processBatch(await deps(), records);

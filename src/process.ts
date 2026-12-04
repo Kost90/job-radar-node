@@ -1,5 +1,6 @@
 import type { LlmBudget } from './budget.ts';
 import { type JobMatchedV1, parseJobMatched, type SqsRecord } from './contracts.ts';
+import type { DashboardJobs } from './dashboard/jobs.ts';
 import { addUsage, type Usage } from './llm.ts';
 import { formatSummary, type Notifier } from './notify.ts';
 import type { AiScorer } from './scoring.ts';
@@ -14,6 +15,8 @@ export interface ProcessDeps {
   budget?: LlmBudget;
   notifier?: Notifier;
   sheetUrl?: string;
+  /** saves written jobs for the public dashboard (docs/dashboard.md); a failure is only a warning */
+  dashboard?: DashboardJobs;
 }
 
 export interface BatchSummary {
@@ -57,7 +60,7 @@ export class BatchError extends Error {
 const toScored = (m: JobMatchedV1): ScoredJob => ({ job: m.job, score: m.match.score, reasons: m.match.reasons });
 
 /**
- * One SQS batch: claim → AI score → sheet → confirm → Telegram.
+ * One SQS batch: claim → AI score → sheet → confirm → Telegram → dashboard.
  *
  * A message that breaks the contract is a batch item failure: it is retried, then lands in the DLQ.
  * A DynamoDB or sheet failure throws a BatchError, so the whole batch is retried and the error alarm fires;
@@ -173,6 +176,16 @@ export async function processBatch(deps: ProcessDeps, records: SqsRecord[]): Pro
       summary.notified = true;
     } catch (err) {
       warnings.push(`telegram failed: ${message(err)}`);
+    }
+  }
+
+  // 7. dashboard: last, so a slow write never costs the notification; still before the handler logs
+  // "batch finished", the line that triggers the dashboard rebuild
+  if (deps.dashboard) {
+    try {
+      await deps.dashboard.record(fresh);
+    } catch (err) {
+      warnings.push(`dashboard write failed: ${message(err)}`);
     }
   }
 

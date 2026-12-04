@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import { memoryLlmBudget } from '../src/budget.ts';
+import type { DashboardJobs } from '../src/dashboard/jobs.ts';
 import type { Notifier } from '../src/notify.ts';
 import { BatchError, type ProcessDeps, processBatch } from '../src/process.ts';
 import type { AiScorer, ScoringResult } from '../src/scoring.ts';
@@ -317,6 +318,58 @@ describe('processBatch', () => {
     expect(summary.written).toBe(1);
     expect(summary.warnings).toEqual(['confirm failed, the jobs may be written again if re-sent: throttled']);
     expect(d.notifier.send).toHaveBeenCalledOnce();
+  });
+
+  describe('dashboard', () => {
+    const fakeDashboard = (): DashboardJobs & { record: ReturnType<typeof vi.fn> } => ({
+      record: vi.fn(async () => {}),
+    });
+
+    it('gets exactly the jobs written to the sheet, with their AI verdicts', async () => {
+      const dashboard = fakeDashboard();
+      const seen = memorySeenStore();
+      await processBatch(deps({ seen }), [record(msg('1'))]);
+      const { written } = await processBatch(deps({ seen, dashboard }), [record(msg('1')), record(msg('2'))]);
+
+      expect(dashboard.record).toHaveBeenCalledOnce();
+      const recorded: ScoredJob[] = dashboard.record.mock.calls[0]?.[0] ?? [];
+      expect(recorded).toEqual(written);
+      expect(recorded.map((m) => m.job.id)).toEqual(['2']);
+      expect(recorded[0]?.ai).toMatchObject({ score: 90, recommendation: 'apply_as_is' });
+    });
+
+    it('a failing write is a warning: the batch succeeds and Telegram still runs', async () => {
+      const dashboard = fakeDashboard();
+      dashboard.record.mockRejectedValueOnce(new Error('throttled'));
+      const d = deps({ dashboard });
+      const { summary, batchItemFailures } = await processBatch(d, [record(msg('1'))]);
+
+      expect(batchItemFailures).toEqual([]);
+      expect(summary).toMatchObject({ written: 1, notified: true, warnings: ['dashboard write failed: throttled'] });
+    });
+
+    it('runs after Telegram, so a slow write never costs the notification', async () => {
+      const dashboard = fakeDashboard();
+      const notifier = fakeNotifier();
+      await processBatch(deps({ dashboard, notifier }), [record(msg('1'))]);
+
+      const telegramAt = notifier.send.mock.invocationCallOrder[0] ?? Number.POSITIVE_INFINITY;
+      const dashboardAt = dashboard.record.mock.invocationCallOrder[0] ?? Number.NEGATIVE_INFINITY;
+      expect(dashboardAt).toBeGreaterThan(telegramAt);
+    });
+
+    it('is not called when the sheet append fails or nothing is new', async () => {
+      const dashboard = fakeDashboard();
+      const sink = fakeSink();
+      sink.append.mockRejectedValueOnce(new Error('sheets down'));
+      await expect(processBatch(deps({ sink, dashboard }), [record(msg('1'))])).rejects.toThrow(BatchError);
+
+      const seen = memorySeenStore();
+      await processBatch(deps({ seen }), [record(msg('2'))]);
+      await processBatch(deps({ seen, dashboard }), [record(msg('2'))]);
+
+      expect(dashboard.record).not.toHaveBeenCalled();
+    });
   });
 
   it('does not fail the batch when Telegram fails', async () => {
