@@ -1,7 +1,7 @@
 import { type DynamoDBClient, PutItemCommand } from '@aws-sdk/client-dynamodb';
 import { describe, expect, it, vi } from 'vitest';
 import { DASHBOARD_LIMITS } from '../src/contracts.ts';
-import { dynamoDashboardJobs, skillsFromReasons, toJobItem } from '../src/dashboard/jobs.ts';
+import { dynamoDashboardJobs, fromJobItem, skillsFromReasons, toJobItem } from '../src/dashboard/jobs.ts';
 import type { ScoredJob } from '../src/sheets.ts';
 import { makeJob } from './helpers.ts';
 
@@ -133,5 +133,34 @@ describe('dynamoDashboardJobs', () => {
     const { client, send } = fakeClient();
     await dynamoDashboardJobs({ client, tableName: 'dash' }).record([]);
     expect(send).not.toHaveBeenCalled();
+  });
+});
+
+describe('fromJobItem', () => {
+  it('reads back what toJobItem wrote, with nulls when there is no verdict', () => {
+    const withAi = fromJobItem(toJobItem(scored({ ai: verdict }), NOW));
+    expect(withAi).toEqual({
+      id: 'greenhouse#acme#1',
+      date: '2026-12-03',
+      writtenAt: '2026-12-03T07:02:10.000Z',
+      expiresAt: Date.parse('2026-12-24T07:02:10Z') / 1000,
+      source: 'greenhouse',
+      company: 'acme',
+      title: 'Backend Engineer',
+      location: 'London',
+      url: 'https://jobs.example/1',
+      keywordScore: 80,
+      skills: ['typescript', 'aws'],
+      aiScore: 72,
+      recommendation: 'tailor_resume',
+      advice: 'Lead with AWS.',
+    });
+    expect(fromJobItem(toJobItem(scored(), NOW))).toMatchObject({ aiScore: null, recommendation: null, advice: null });
+  });
+
+  it('rejects a row it could not have written, naming paths only', () => {
+    const item = toJobItem(scored({ ai: verdict }), NOW);
+    item.recommendation = { S: 'hire_now' };
+    expect(() => fromJobItem(item)).toThrow('JOB row greenhouse#acme#1 is invalid (recommendation: invalid_value)');
   });
 });
