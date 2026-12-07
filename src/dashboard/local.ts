@@ -1,8 +1,8 @@
 // Builds data/dashboard.json from the real job-radar-dashboard table on your machine, without writing anything:
-// no DAY rows, no upload. Today's and yesterday's DAY rows are recomputed in memory, as the Lambda would.
+// no table rows, no upload. What a rebuild recomputes (DAY, LAST_RUN, lambdas) stays in memory.
 //   npm run dashboard                                  -> the JSON on stdout
 //   npm run dashboard -- --out dashboard.json          -> to a file (e.g. web/public/data/ for the page)
-// Needs DASHBOARD_TABLE_NAME (.env) and AWS credentials that can query the table.
+// Needs DASHBOARD_TABLE_NAME (.env) and AWS credentials with dynamodb:Query and GetItem on the table.
 import { writeFile } from 'node:fs/promises';
 import { DynamoDBClient } from '@aws-sdk/client-dynamodb';
 import { rebuild } from './rebuild.ts';

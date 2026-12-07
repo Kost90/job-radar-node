@@ -3,6 +3,7 @@ import { HeadObjectCommand, PutObjectCommand, S3Client } from '@aws-sdk/client-s
 import type { Context } from 'aws-lambda';
 import { afterAll, beforeAll, beforeEach, expect, it, vi } from 'vitest';
 import { type DashboardV1, DashboardV1Schema } from '../src/contracts.ts';
+import { fromDayItem } from '../src/dashboard/rows.ts';
 import { fakeDynamo } from './dashboard-dynamo-fake.ts';
 import {
   awslogsEvent,
@@ -10,6 +11,7 @@ import {
   CRAWLER_REQ,
   crawlerLine,
   PROCESSOR_GROUP,
+  processorLine,
   reportLine,
   T0,
 } from './dashboard-helpers.ts';
@@ -58,13 +60,15 @@ beforeEach(() => {
 
 const commands = <T>(type: new (...args: never[]) => T) =>
   dynamo.mock.calls.map(([c]): unknown => c).filter((c): c is T => c instanceof type);
+/** The merges into RUN rows; the rebuild also sends an UpdateItem, for TOTAL's lambdas. */
+const runUpdates = () => commands(UpdateItemCommand).filter((u) => u.input.Key?.kind?.S === 'RUN');
 const lastDoc = (): DashboardV1 => DashboardV1Schema.parse(JSON.parse(String(uploads.at(-1)?.input.Body)));
 
 const crawl = () => awslogsEvent(CRAWLER_GROUP, [crawlerLine(), reportLine(CRAWLER_REQ), 'START RequestId: x']);
 
 it('rebuilds on {} (manual runs and the deploy smoke test) and uploads a valid document', async () => {
   await handler({}, context);
-  expect(commands(UpdateItemCommand)).toHaveLength(0);
+  expect(runUpdates()).toHaveLength(0);
   expect(uploads).toHaveLength(1);
   expect(uploads[0]?.input).toMatchObject({ Bucket: 'job-radar-web-x', Key: 'data/dashboard.json', IfNoneMatch: '*' });
   expect(lastDoc().daily).toEqual([]);
@@ -72,22 +76,25 @@ it('rebuilds on {} (manual runs and the deploy smoke test) and uploads a valid d
 
 it('puts the lines it just merged into the document, though the replica has not caught up', async () => {
   await handler(crawl(), context);
-  expect(commands(UpdateItemCommand).map((u) => u.input.Key?.id?.S)).toEqual([
-    `crawler#${CRAWLER_REQ}`,
-    `crawler#${CRAWLER_REQ}`,
-  ]);
+  expect(runUpdates().map((u) => u.input.Key?.id?.S)).toEqual([`crawler#${CRAWLER_REQ}`, `crawler#${CRAWLER_REQ}`]);
   const doc = lastDoc();
   expect(doc.lastRun).toMatchObject({ runId: CRAWLER_REQ, status: 'success', counts: { fetched: 4200 } });
   expect(doc.lambdas.crawler).toMatchObject({ invocations: 1, durationSec: { last: 48.312 } });
-  expect(commands(PutItemCommand).map((p) => p.input.Item?.id?.S)).toEqual(['2026-12-03']);
+  expect(doc.totals).toMatchObject({ fetched: 4200, matched: 12, enqueued: 12, failedBoards: 2 });
+  expect(
+    commands(PutItemCommand)
+      .map((p) => p.input.Item?.id?.S)
+      .sort(),
+  ).toEqual(['2026-12-03', 'latest']);
 });
 
-it('rewrites no DAY row that did not change', async () => {
+it('rewrites no row that did not change', async () => {
   await handler(crawl(), context);
   table.sync();
   dynamo.mockClear();
   await handler({}, context);
   expect(commands(PutItemCommand)).toHaveLength(0);
+  expect(commands(UpdateItemCommand)).toHaveLength(0);
   expect(uploads).toHaveLength(2);
 });
 
@@ -105,20 +112,45 @@ it.each([
   expect(uploads).toHaveLength(0);
 });
 
-it('does not rebuild for a delivery older than what the RUN row holds', async () => {
-  // the crawler's async retry reuses the request id; the first attempt's delivery arrives after the retry's
-  const retry = awslogsEvent(CRAWLER_GROUP, [crawlerLine()]);
+it("repairs the day on Lambda's retry, though the RUN row has newer lines by then", async () => {
+  // the crawler's async retry reuses the request id, so both attempts share a RUN row
   const firstAttempt = awslogsEvent(CRAWLER_GROUP, [crawlerLine({ msg: 'run failed' })], 'DATA_MESSAGE', T0 - 60_000);
-  await handler(retry, context);
-  await handler(firstAttempt, context);
-  expect(uploads).toHaveLength(1);
-  expect(lastDoc().lastRun?.status).toBe('success');
+  const retry = awslogsEvent(CRAWLER_GROUP, [crawlerLine()]);
+  const storedDay = () => fromDayItem(table.items.get('DAY|2026-12-03') ?? {});
+
+  // the first attempt's delivery is slow: the retry's is handled completely before it writes its DAY row
+  let overtaken = false;
+  dynamo.mockImplementation(async (command: unknown, options?: unknown) => {
+    if (!overtaken && command instanceof PutItemCommand && command.input.Item?.kind?.S === 'DAY') {
+      overtaken = true;
+      await handler(retry, context);
+      s3.mockImplementationOnce(async () => Promise.reject(new Error('S3 is down'))); // the slow one's upload
+    }
+    return table.client.send(command as never, options as never);
+  });
+  await expect(handler(firstAttempt, context)).rejects.toThrow('S3 is down');
+  expect(overtaken).toBe(true);
+  expect(storedDay().counts.fetched).toBe(0); // older numbers over the newer ones
+
+  await handler(firstAttempt, context); // Lambda's retry: every line is stale now
+  expect(storedDay()).toMatchObject({ counts: { fetched: 4200 }, crawler: { invocations: 1, failed: 0 } });
+  expect(lastDoc()).toMatchObject({ lastRun: { status: 'success' }, totals: { fetched: 4200 } });
 });
 
 it('rebuilds again for a repeated delivery: its first rebuild may have failed', async () => {
   await handler(crawl(), context);
   await handler(crawl(), context);
   expect(uploads).toHaveLength(2);
+  expect(lastDoc().totals.fetched).toBe(4200); // counted once
+});
+
+it('adds the batch of a later delivery to the totals and the last run', async () => {
+  await handler(crawl(), context);
+  await handler(awslogsEvent(PROCESSOR_GROUP, [processorLine()], 'DATA_MESSAGE', T0 + 65_000), context);
+  const doc = lastDoc();
+  expect(doc.totals).toEqual({ fetched: 4200, matched: 12, enqueued: 12, written: 5, aiScored: 5, failedBoards: 2 });
+  expect(doc.lastRun?.counts).toEqual(doc.totals);
+  expect(doc.ai.total).toEqual({ inputTokens: 12000, outputTokens: 900, costUsd: 0.00165 });
 });
 
 it.each([

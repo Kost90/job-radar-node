@@ -1,9 +1,14 @@
+import { isDeepStrictEqual } from 'node:util';
 import {
   type AttributeValue,
   ConditionalCheckFailedException,
+  DeleteItemCommand,
   type DynamoDBClient,
+  GetItemCommand,
   PutItemCommand,
   QueryCommand,
+  TransactionCanceledException,
+  TransactWriteItemsCommand,
   UpdateItemCommand,
 } from '@aws-sdk/client-dynamodb';
 
@@ -29,17 +34,62 @@ function checkPlaceholders(
   for (const v of usedValues) if (!(v in values)) throw invalid(`undefined expression attribute value ${v}`);
 }
 
+type CallKind = 'update' | 'transact' | 'put' | 'delete' | 'get' | 'query';
+
+/** A cancelled transaction, with one reason code per item. */
+export const cancelled = (...codes: string[]) =>
+  new TransactionCanceledException({
+    message: `Transaction cancelled, please refer cancellation reasons for specific reasons [${codes.join(', ')}]`,
+    $metadata: {},
+    CancellationReasons: codes.map((Code) => ({ Code })),
+  });
+
 const KEY_ATTRIBUTES = new Set(['kind', 'id']);
+
+/** DynamoDB adds decimals exactly; ten places are plenty for the 5-decimal costs. */
+const addNumbers = (a: string | undefined, b: string | undefined): AttributeValue => ({
+  N: String(Number((Number(a ?? 0) + Number(b)).toFixed(10))),
+});
+
+/**
+ * Conditions of `attribute_not_exists(#a)`, `#a = :v`, `#a <= :v` and `#a < :v`, joined by OR, and by AND (which binds
+ * tighter) with optional parentheses around an AND group. An absent attribute fails every comparison, as in DynamoDB.
+ */
+function conditionHolds(
+  expression: string,
+  existing: Item | undefined,
+  names: Record<string, string>,
+  values: Record<string, AttributeValue>,
+) {
+  const test = (term: string) => {
+    const absent = /^attribute_not_exists\((#\w+)\)$/.exec(term);
+    if (absent) return existing?.[names[absent[1] as string] as string] === undefined;
+    const c = /^(#\w+) (<=|<|=) (:\w+)$/.exec(term);
+    if (!c) throw new Error(`unsupported condition ${expression}`);
+    const current = existing?.[names[c[1] as string] as string];
+    const wanted = values[c[3] as string];
+    if (current === undefined) return false;
+    if (c[2] === '=') return isDeepStrictEqual(current, wanted);
+    if (current.S === undefined || wanted?.S === undefined) throw new Error('only strings are ordered here');
+    return c[2] === '<=' ? current.S <= wanted.S : current.S < wanted.S;
+  };
+  return expression
+    .split(' OR ')
+    .map((group) => (/^\(.* AND .*\)$/.test(group) ? group.slice(1, -1) : group).split(' AND ').map(test))
+    .some((group) => group.every(Boolean));
+}
 
 /**
  * Just enough of DynamoDB for the dashboard store, and as strict as DynamoDB about the requests:
- * - UpdateItem with `SET #a = :v, #b = if_not_exists(#b, :w)`, an optional `REMOVE #c`, and the condition
- *   `attribute_not_exists(#m) OR #m <= :m` (or `<`), failing with ConditionalCheckFailedException;
+ * - UpdateItem with `SET #a = :v, #b = if_not_exists(#b, :w)` and an optional `REMOVE #c`, or with `ADD #a :v, #b :w`;
+ *   a condition (see conditionHolds) that does not hold fails with ConditionalCheckFailedException;
+ * - TransactWriteItems of Updates on different items: every condition first, then all the writes or none;
  * - placeholders must all be defined and used, SET and REMOVE must not share an attribute, keys are never updated;
- * - PutItem; Query on the hash key (optionally `AND #id >= :from`), paged by `pageSize`.
+ * - PutItem and DeleteItem, with the same conditions; GetItem; Query on the hash key (optionally `AND #id >= :from`), paged by `pageSize`.
  *
  * With `lag`, reads without `ConsistentRead` see a replica that only catches up on `sync()`, the way an eventually
- * consistent read can miss a write made just before it. `seed()` writes to both.
+ * consistent read can miss a write made just before it. `seed()` writes to both. `failNext()` makes the next calls of
+ * one kind fail before they change anything.
  */
 export function fakeDynamo(opts: { pageSize?: number; lag?: boolean } = {}) {
   const { pageSize = 2, lag = false } = opts;
@@ -48,8 +98,15 @@ export function fakeDynamo(opts: { pageSize?: number; lag?: boolean } = {}) {
   const keyOf = (k: Item) => `${k.kind?.S}|${k.id?.S}`;
   const calls: string[] = [];
   const queries: QueryCommand['input'][] = [];
+  const failures = new Map<string, Error[]>();
 
-  const update = (input: UpdateItemCommand['input']) => {
+  /** Checks the request and its condition; nothing is written until commit(). */
+  const prepare = (
+    input: Pick<
+      UpdateItemCommand['input'],
+      'Key' | 'UpdateExpression' | 'ConditionExpression' | 'ExpressionAttributeNames' | 'ExpressionAttributeValues'
+    >,
+  ) => {
     const {
       Key = {},
       UpdateExpression = '',
@@ -59,18 +116,25 @@ export function fakeDynamo(opts: { pageSize?: number; lag?: boolean } = {}) {
     } = input;
     checkPlaceholders([UpdateExpression, ConditionExpression], names, values);
     const existing = items.get(keyOf(Key));
-    if (ConditionExpression) {
-      const c = /^attribute_not_exists\((#\w+)\) OR (#\w+) (<=|<) (:\w+)$/.exec(ConditionExpression);
-      if (!c) throw new Error(`unsupported condition ${ConditionExpression}`);
-      if (names[c[1] as string] !== names[c[2] as string]) throw new Error('the condition must test one attribute');
-      const current = existing?.[names[c[2] as string] as string]?.S;
-      const next = values[c[4] as string]?.S as string;
-      const ok = current === undefined || (c[3] === '<=' ? current <= next : current < next);
-      if (!ok) throw new ConditionalCheckFailedException({ message: 'The conditional request failed', $metadata: {} });
+    const ok = !ConditionExpression || conditionHolds(ConditionExpression, existing, names, values);
+    const item: Item = { ...(existing ?? Key) };
+    const commit = () => {
+      items.set(keyOf(Key), item);
+    };
+
+    if (UpdateExpression.startsWith('ADD ')) {
+      for (const clause of UpdateExpression.slice(4).split(', ')) {
+        const m = /^(#\w+) (:\w+)$/.exec(clause);
+        if (!m) throw new Error(`unsupported clause ${clause}`);
+        const name = names[m[1] as string] as string;
+        if (KEY_ATTRIBUTES.has(name)) throw invalid(`cannot update key attribute ${name}`);
+        item[name] = addNumbers(item[name]?.N, values[m[2] as string]?.N);
+      }
+      return { ok, commit };
     }
+
     const parts = /^SET (.*?)(?: REMOVE (.*))?$/.exec(UpdateExpression);
     if (!parts) throw new Error(`unsupported update ${UpdateExpression}`);
-    const item: Item = { ...(existing ?? Key) };
     const setNames = new Set<string>();
     for (const clause of (parts[1] as string).split(/, (?=#)/)) {
       const m = /^(#\w+) = (?:if_not_exists\((#\w+), (:\w+)\)|(:\w+))$/.exec(clause);
@@ -88,7 +152,48 @@ export function fakeDynamo(opts: { pageSize?: number; lag?: boolean } = {}) {
       if (setNames.has(name)) throw invalid(`two document paths overlap: ${name}`);
       delete item[name];
     }
-    items.set(keyOf(Key), item);
+    return { ok, commit };
+  };
+
+  const conditionFailed = () =>
+    new ConditionalCheckFailedException({ message: 'The conditional request failed', $metadata: {} });
+
+  const update = (input: UpdateItemCommand['input']) => {
+    const { ok, commit } = prepare(input);
+    if (!ok) throw conditionFailed();
+    commit();
+  };
+
+  /** PutItem and DeleteItem: the condition is checked against the item at `key`. */
+  const checkCondition = (
+    key: Item,
+    input: Pick<
+      PutItemCommand['input'],
+      'ConditionExpression' | 'ExpressionAttributeNames' | 'ExpressionAttributeValues'
+    >,
+  ) => {
+    const {
+      ConditionExpression: condition,
+      ExpressionAttributeNames: names = {},
+      ExpressionAttributeValues: values = {},
+    } = input;
+    checkPlaceholders([condition], names, values);
+    if (condition && !conditionHolds(condition, items.get(keyOf(key)), names, values)) throw conditionFailed();
+  };
+
+  const transact = (input: TransactWriteItemsCommand['input']) => {
+    const updates = (input.TransactItems ?? []).map((t) => {
+      if (!t.Update) throw new Error('only Update is supported in a transaction');
+      return t.Update;
+    });
+    if (new Set(updates.map((u) => keyOf(u.Key ?? {}))).size !== updates.length) {
+      throw invalid('Transaction request cannot include multiple operations on one item');
+    }
+    const prepared = updates.map(prepare);
+    if (prepared.some((p) => !p.ok)) {
+      throw cancelled(...prepared.map((p) => (p.ok ? 'None' : 'ConditionalCheckFailed')));
+    }
+    for (const p of prepared) p.commit();
   };
 
   const query = (input: QueryCommand['input']) => {
@@ -113,19 +218,42 @@ export function fakeDynamo(opts: { pageSize?: number; lag?: boolean } = {}) {
   const client = {
     async send(command: unknown, options?: { abortSignal?: AbortSignal }) {
       if (!options?.abortSignal) throw new Error('every call needs a timeout');
+      const call = (kind: CallKind) => {
+        calls.push(kind);
+        const failure = failures.get(kind)?.shift();
+        if (failure) throw failure;
+      };
       if (command instanceof UpdateItemCommand) {
-        calls.push('update');
+        call('update');
         update(command.input);
         return {};
       }
+      if (command instanceof TransactWriteItemsCommand) {
+        call('transact');
+        transact(command.input);
+        return {};
+      }
       if (command instanceof PutItemCommand) {
-        calls.push('put');
+        call('put');
         const item = command.input.Item ?? {};
+        checkCondition(item, command.input);
         items.set(keyOf(item), item);
         return {};
       }
+      if (command instanceof DeleteItemCommand) {
+        call('delete');
+        const key = command.input.Key ?? {};
+        checkCondition(key, command.input);
+        items.delete(keyOf(key));
+        return {};
+      }
+      if (command instanceof GetItemCommand) {
+        call('get');
+        const source = lag && !command.input.ConsistentRead ? replica : items;
+        return { Item: source.get(keyOf(command.input.Key ?? {})) };
+      }
       if (command instanceof QueryCommand) {
-        calls.push('query');
+        call('query');
         return query(command.input);
       }
       throw new Error('unexpected command');
@@ -140,6 +268,9 @@ export function fakeDynamo(opts: { pageSize?: number; lag?: boolean } = {}) {
     seed(item: Item) {
       items.set(keyOf(item), item);
       replica.set(keyOf(item), item);
+    },
+    failNext(kind: CallKind, ...errors: Error[]) {
+      failures.set(kind, [...(failures.get(kind) ?? []), ...errors]);
     },
     sync() {
       replica = new Map(items);

@@ -6,13 +6,14 @@ import * as z from 'zod/mini';
 import { decodeAwsLogs, type EnvelopeResult, patchesFromEnvelope } from './logs.ts';
 import { s3Objects } from './objects.ts';
 import { rebuild } from './rebuild.ts';
-import { dynamoDashboardStore } from './store.ts';
+import { dynamoDashboardStore, type MergeResult } from './store.ts';
 
 /**
  * The dashboard function (docs/dashboard.md). CloudWatch Logs subscription filters on the crawler's and the
- * processor's log groups invoke it with their log lines; it merges them into `RUN` rows, recomputes today's and
- * yesterday's `DAY` rows and uploads data/dashboard.json (contracts/dashboard.v1). It never touches the pipeline:
- * a failure here only leaves the page a little older.
+ * processor's log groups invoke it with their log lines; it merges them into `RUN` rows, adds them to the
+ * all-time counters in `TOTAL`, recomputes today's and yesterday's `DAY` rows and the last run, and uploads
+ * data/dashboard.json (contracts/dashboard.v1). It never touches the pipeline: a failure here only leaves the page a
+ * little older.
  */
 
 // ---- init phase ----
@@ -40,10 +41,10 @@ const EventSchema = z.object({ awslogs: z.optional(z.object({ data: nonEmpty }))
 
 export const handler = async (event: unknown, context: Context): Promise<void> => {
   logger.addContext(context);
-  const { awslogs } = EventSchema.parse(event); // not an object: fail loudly
+  const { awslogs } = EventSchema.parse(event);
 
   let logs: EnvelopeResult | undefined;
-  let merged = { applied: 0, stale: 0 };
+  let merged: MergeResult = { applied: 0, stale: 0, counted: 0 };
   if (awslogs) {
     const envelope = decodeAwsLogs(awslogs.data);
     logs = patchesFromEnvelope(envelope, groups);
@@ -59,23 +60,33 @@ export const handler = async (event: unknown, context: Context): Promise<void> =
     events: logs?.events ?? 0,
     merged: merged.applied,
     stale: merged.stale,
+    counted: merged.counted,
     skipped: logs?.skipped ?? 0,
     invalid: logs?.invalid.length ?? 0,
   };
 
-  // a delivery that changed no RUN row (warnings, platform.start, a repeat) cannot change the page: no reads, no writes
-  if (awslogs && merged.applied === 0) {
+  // a delivery without a line the dashboard reads (warnings, platform.start) cannot change the page: no reads, no writes.
+  // One whose lines are all stale still rebuilds: it can be Lambda's retry after an attempt that wrote older numbers to
+  // DAY and then failed
+  if (logs && logs.patches.length === 0) {
     logger.info('nothing to rebuild', lines);
     return;
   }
 
   const result = await rebuild({ store, objects });
+  for (const err of result.countFailures.slice(0, 5)) {
+    logger.warn('line not added to TOTAL yet', { error: err instanceof Error ? err.message : String(err) });
+  }
   logger.info('dashboard rebuilt', {
     ...lines,
     runs: result.runs,
     jobs: result.jobs,
     days: result.days,
     daysWritten: result.daysWritten,
+    daysRemoved: result.daysRemoved,
+    lastRunWritten: result.lastRunWritten,
+    lambdasWritten: result.lambdasWritten,
+    recounted: result.recounted,
     attempts: result.attempts,
   });
 };

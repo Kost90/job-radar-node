@@ -39,6 +39,7 @@
       ]
     },
     "lambdas": {
+      "description": "Invocations of the last 7 days (UTC dates, today included)",
       "type": "object",
       "additionalProperties": false,
       "required": ["crawler", "processor"],
@@ -58,7 +59,7 @@
     },
     "recentJobs": { "type": "array", "maxItems": 30, "items": { "$ref": "#/$defs/job" } },
     "skills": {
-      "description": "Written jobs per skill, most frequent first",
+      "description": "Jobs written in the last 21 days per skill, most frequent first",
       "type": "array",
       "items": {
         "type": "object",
@@ -70,7 +71,11 @@
         }
       }
     },
-    "daily": { "description": "Oldest first, for charts", "type": "array", "items": { "$ref": "#/$defs/day" } }
+    "daily": {
+      "description": "The last 21 days, oldest first, for charts",
+      "type": "array",
+      "items": { "$ref": "#/$defs/day" }
+    }
   },
   "$defs": {
     "timestamp": {

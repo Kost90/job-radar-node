@@ -114,6 +114,9 @@ const UsageSchema = z.strictObject({
   costUsd: z.number().check(z.gte(0)),
 });
 
+/** Both functions over the last 7 days. */
+export const DashboardLambdasSchema = z.strictObject({ crawler: LambdaStatsSchema, processor: LambdaStatsSchema });
+
 /** Public: never add the verdict's gaps, the resume or the sheet URL here. */
 const DashboardJobSchema = z.strictObject({
   date: z.iso.date(),
@@ -152,12 +155,12 @@ export const DashboardV1Schema = z.strictObject({
       counts: CountsSchema,
     }),
   ),
-  lambdas: z.strictObject({ crawler: LambdaStatsSchema, processor: LambdaStatsSchema }),
+  lambdas: DashboardLambdasSchema,
   ai: z.strictObject({ lastRun: UsageSchema, total: UsageSchema }),
   recentJobs: z.array(DashboardJobSchema).check(z.maxLength(MAX_RECENT_JOBS)),
-  /** written jobs per skill, most frequent first */
+  /** jobs written in the last 21 days per skill, most frequent first */
   skills: z.array(z.strictObject({ name: nonEmpty, jobs: z.int().check(z.gte(1)) })),
-  /** oldest first */
+  /** the last 21 days, oldest first */
   daily: z.array(DashboardDaySchema),
 });
 
@@ -165,6 +168,7 @@ export type DashboardV1 = z.infer<typeof DashboardV1Schema>;
 export type DashboardCounts = z.infer<typeof CountsSchema>;
 export type DashboardTiming = z.infer<typeof TimingSchema>;
 export type LambdaStats = z.infer<typeof LambdaStatsSchema>;
+export type DashboardLambdas = z.infer<typeof DashboardLambdasSchema>;
 export type DashboardUsage = z.infer<typeof UsageSchema>;
 export type DashboardJob = z.infer<typeof DashboardJobSchema>;
 export type DashboardDay = z.infer<typeof DashboardDaySchema>;
