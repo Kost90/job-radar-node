@@ -15,7 +15,7 @@ import type { ScoredJob } from '../sheets.ts';
 
 /**
  * `JOB` rows of the job-radar-dashboard table (docs/dashboard.md): one per job written to the sheet, read by the
- * dashboard Lambda for the recent-jobs list and the day's skill counts. They expire; the statistics live in `DAY` rows.
+ * dashboard Lambda for the recent-jobs list and the skills chart. They expire; the all-time counts live in `TOTAL`.
  */
 export const DASHBOARD_JOB_TTL_DAYS = 21;
 

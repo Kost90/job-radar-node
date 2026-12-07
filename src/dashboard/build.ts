@@ -2,6 +2,7 @@ import {
   cutCodePoints,
   DASHBOARD_LIMITS,
   type DashboardCounts,
+  type DashboardLambdas,
   type DashboardTiming,
   type DashboardUsage,
   type DashboardV1,
@@ -10,7 +11,18 @@ import {
   MAX_RECENT_JOBS,
 } from '../contracts.ts';
 import type { JobRow } from './jobs.ts';
-import type { DayCounts, DayRow, DayUsage, FnDay, ProcessorLine, Run, TimingAgg } from './rows.ts';
+import {
+  contribution,
+  type DayCounts,
+  type DayRow,
+  type DayUsage,
+  type FnDay,
+  type LastRun,
+  type ProcessorLine,
+  type Run,
+  type TimingAgg,
+  type Total,
+} from './rows.ts';
 
 /**
  * Pure: the rules of docs/dashboard.md ("Rules for building the JSON"), no I/O. The callers pass only rows that
@@ -49,8 +61,11 @@ export const isCounted = (run: Run) =>
 export const isFailed = (run: Run) =>
   line(run)?.ok === false || (run.report !== undefined && run.report.status !== 'success');
 
-/** When the invocation ended, as far as the logs tell. */
-const endedAt = (run: Run) => line(run)?.at ?? run.report?.at ?? '';
+/**
+ * When the invocation ended: the later of its line and its report, so a report that arrives before its line does not
+ * make the run look older once the line is there.
+ */
+const endedAt = (run: Run) => [line(run)?.at ?? '', run.report?.at ?? ''].sort().at(-1) ?? '';
 
 const ZERO_COUNTS: DayCounts = { fetched: 0, matched: 0, enqueued: 0, written: 0, aiScored: 0, failedBoards: 0 };
 const ZERO_USAGE: DayUsage = { inputTokens: 0, outputTokens: 0, costUsd: 0 };
@@ -72,26 +87,6 @@ const addUsage = (a: DayUsage, b: DayUsage): DayUsage => ({
   outputTokens: a.outputTokens + b.outputTokens,
   costUsd: round(a.costUsd + b.costUsd, 6),
 });
-
-/**
- * Jobs a batch wrote. A failed batch wrote none: SQS delivers it again and the retry counts them. Its AI calls are
- * made again too, so only its usage (tokens spent) counts.
- */
-const batchCounts = (run: Run): Partial<DayCounts> =>
-  run.processor?.ok ? { written: run.processor.written, aiScored: run.processor.aiScored } : {};
-
-const processorUsage = (runs: Run[]) =>
-  runs.reduce(
-    (u, r) =>
-      r.processor
-        ? addUsage(u, {
-            inputTokens: r.processor.inputTokens,
-            outputTokens: r.processor.outputTokens,
-            costUsd: r.processor.costUsd,
-          })
-        : u,
-    ZERO_USAGE,
-  );
 
 /** Values in the order the invocations ended, so the last one is `last`. */
 function timingAgg(values: number[]): TimingAgg {
@@ -143,12 +138,20 @@ function runShare(batch: ProcessorLine, id: string): { counts: Partial<DayCounts
   };
 }
 
-function lastRun(dayCrawlerRuns: Run[], allProcessorRuns: Run[]): DayRow['lastRun'] {
-  const newest = [...dayCrawlerRuns].sort((a, b) => endedAt(b).localeCompare(endedAt(a)))[0];
-  if (!newest) return null;
-  // the crawler's run id is its request id; a crash before the summary line still has the latter
-  const id = newest.crawler?.runId ?? newest.requestId;
-  const shares = allProcessorRuns.flatMap((r) => (r.processor?.runIds.includes(id) ? [runShare(r.processor, id)] : []));
+/** The crawler's run id is its request id; a crash before the summary line still has the latter. */
+const crawlId = (run: Run) => run.crawler?.runId ?? run.requestId;
+const publicRunId = (id: string) => cutCodePoints(id, DASHBOARD_LIMITS.runId);
+
+/**
+ * The newest crawler run that was not a dry run, from every unexpired `RUN` row: its batches may fall on another date.
+ * Undefined when there is no such row. A failed run shows its own numbers here, though they count in no total.
+ */
+export function buildLastRun(runs: Run[]): LastRun | undefined {
+  const counted = runs.filter(isCounted);
+  const newest = counted.filter((r) => r.fn === 'crawler').sort((a, b) => endedAt(b).localeCompare(endedAt(a)))[0];
+  if (!newest) return undefined;
+  const id = crawlId(newest);
+  const shares = counted.flatMap((r) => (r.processor?.runIds.includes(id) ? [runShare(r.processor, id)] : []));
   const c = newest.crawler;
   const counts = addCounts(
     c
@@ -157,7 +160,7 @@ function lastRun(dayCrawlerRuns: Run[], allProcessorRuns: Run[]): DayRow['lastRu
     shares.reduce((sum, sh) => addCounts(sum, sh.counts), ZERO_COUNTS),
   );
   return {
-    runId: cutCodePoints(id, DASHBOARD_LIMITS.runId),
+    runId: publicRunId(id),
     finishedAt: endedAt(newest),
     // the crawler decides: a failed batch is retried by SQS and shows in the processor's failed count
     status: isFailed(newest) ? 'failed' : 'success',
@@ -167,67 +170,90 @@ function lastRun(dayCrawlerRuns: Run[], allProcessorRuns: Run[]): DayRow['lastRu
 }
 
 /**
- * The `DAY` row for one UTC date, recomputed from scratch: the same rows give the same `DAY` row, so a repeated log
- * delivery never counts twice. `runs` and `jobs` are all unexpired rows (a run's batches may fall on another date).
- * Undefined for a date with nothing to count.
+ * The last run to store and the one to show, given the stored one.
+ *
+ * Only a run whose summary line has arrived is stored. A failed report alone can be a crash or a smoke test whose
+ * `dryRun` line is still on its way, and the run it would replace cannot be computed again once its `RUN` rows have
+ * expired. So such a run is only shown, while its `RUN` row lives.
+ *
+ * While the stored run's line is in the rows, the rows decide: a failed attempt can give way to an earlier successful
+ * one. Once its row has expired (or this read was too early to see it), it stays unless a newer run is there.
  */
-export function buildDay(date: string, runs: Run[], jobs: JobRow[]): DayRow | undefined {
-  const counted = runs.filter(isCounted);
-  const crawler = counted.filter((r) => r.fn === 'crawler' && r.date === date);
-  const processor = counted.filter((r) => r.fn === 'processor' && r.date === date);
-  const dayJobs = jobs.filter((j) => j.date === date);
-  if (crawler.length === 0 && processor.length === 0 && dayJobs.length === 0) return undefined;
+export function lastRuns(
+  runs: Run[],
+  stored: LastRun | undefined,
+): { store: LastRun | undefined; show: LastRun | undefined } {
+  const logged = runs.filter((r) => r.fn !== 'crawler' || r.crawler);
+  const computed = buildLastRun(logged);
+  const known = logged.some((r) => r.fn === 'crawler' && publicRunId(crawlId(r)) === stored?.runId);
+  const store = stored && !(computed && (known || computed.finishedAt >= stored.finishedAt)) ? stored : computed;
+
+  const newest = buildLastRun(runs);
+  const show = newest && (!store || newest.finishedAt > store.finishedAt) ? newest : store;
+  return { store, show };
+}
+
+/**
+ * The `DAY` row for one UTC date, recomputed from scratch: the same rows give the same `DAY` row, so a repeated log
+ * delivery never counts twice. `runs` are all unexpired rows. Undefined for a date with nothing to count.
+ */
+export function buildDay(date: string, runs: Run[]): DayRow | undefined {
+  const day = runs.filter((r) => r.date === date && isCounted(r));
+  if (day.length === 0) return undefined;
 
   let counts = ZERO_COUNTS;
-  for (const r of crawler) {
-    if (r.crawler) counts = addCounts(counts, r.crawler);
+  let usage = ZERO_USAGE;
+  for (const r of day) {
+    const adds = contribution(r); // none for a failed crawl, which still counts as an invocation below
+    if (adds) counts = addCounts(counts, adds.counts);
+    if (adds?.usage) usage = addUsage(usage, adds.usage);
   }
-  for (const r of processor) {
-    counts = addCounts(counts, batchCounts(r));
-  }
-
-  const skills: Record<string, number> = {};
-  for (const j of dayJobs) for (const s of canonicalSkills(j.skills)) skills[s] = (skills[s] ?? 0) + 1;
-
   return {
     date,
     counts,
-    usage: processorUsage(processor),
-    crawler: fnDay(crawler),
-    processor: fnDay(processor),
-    skills,
-    lastRun: lastRun(
-      crawler,
-      counted.filter((r) => r.fn === 'processor'),
-    ),
+    usage,
+    crawler: fnDay(day.filter((r) => r.fn === 'crawler')),
+    processor: fnDay(day.filter((r) => r.fn === 'processor')),
   };
 }
 
-// ---- merging DAY rows into the page's document ----
+// ---- the page's document ----
 
 const seconds = (ms: number | null) => (ms === null ? null : round(ms / 1000, 3));
 
-/** `days` oldest first: `last` is the newest day's. */
-function mergeTiming(aggs: TimingAgg[]): DashboardTiming {
-  const withValues = aggs.filter((a) => a.count > 0);
-  if (withValues.length === 0) return { last: null, min: null, max: null, avg: null };
-  const sum = withValues.reduce((s, a) => s + a.sum, 0);
-  const n = withValues.reduce((s, a) => s + a.count, 0);
+const timing = (a: TimingAgg): DashboardTiming => ({
+  last: seconds(a.last),
+  min: seconds(a.min),
+  max: seconds(a.max),
+  avg: a.count === 0 ? null : seconds(a.sum / a.count),
+});
+
+const lambdaStats = (f: FnDay): LambdaStats => ({
+  invocations: f.invocations,
+  failed: f.failed,
+  coldStartSec: timing(f.coldStartMs),
+  durationSec: timing(f.durationMs),
+});
+
+const DAY_MS = 24 * 60 * 60 * 1000;
+/** Today included. */
+export const LAMBDAS_WINDOW_DAYS = 7;
+
+/** Both functions over the last 7 UTC dates. */
+export function buildLambdas(runs: Run[], now: Date): DashboardLambdas {
+  const from = new Date(now.getTime() - (LAMBDAS_WINDOW_DAYS - 1) * DAY_MS).toISOString().slice(0, 10);
+  const recent = runs.filter((r) => r.date >= from && isCounted(r));
   return {
-    last: seconds(withValues[withValues.length - 1]?.last ?? null),
-    min: seconds(Math.min(...withValues.map((a) => a.min ?? Number.POSITIVE_INFINITY))),
-    max: seconds(Math.max(...withValues.map((a) => a.max ?? 0))),
-    avg: seconds(sum / n),
+    crawler: lambdaStats(fnDay(recent.filter((r) => r.fn === 'crawler'))),
+    processor: lambdaStats(fnDay(recent.filter((r) => r.fn === 'processor'))),
   };
 }
 
-function lambdaStats(days: FnDay[]): LambdaStats {
-  return {
-    invocations: days.reduce((s, d) => s + d.invocations, 0),
-    failed: days.reduce((s, d) => s + d.failed, 0),
-    coldStartSec: mergeTiming(days.map((d) => d.coldStartMs)),
-    durationSec: mergeTiming(days.map((d) => d.durationMs)),
-  };
+/** Jobs per skill, aliases merged, a skill once per job; most frequent first. */
+function skillCounts(jobs: JobRow[]): DashboardV1['skills'] {
+  const totals = new Map<string, number>();
+  for (const j of jobs) for (const s of canonicalSkills(j.skills)) totals.set(s, (totals.get(s) ?? 0) + 1);
+  return [...totals].sort(([a, x], [b, y]) => y - x || a.localeCompare(b)).map(([name, n]) => ({ name, jobs: n }));
 }
 
 const counts = (c: DayCounts): DashboardCounts => ({ ...c });
@@ -241,40 +267,38 @@ const newestJobs = (jobs: JobRow[]) =>
 
 /**
  * The page's document, validated against dashboard.v1: a document that breaks the contract throws here and is never
- * uploaded. `days` are every `DAY` row, already including today's and yesterday's recomputed ones.
+ * uploaded. `days` and `jobs` are every unexpired row, with today's and yesterday's `DAY` rows recomputed.
  */
-export function buildDashboard(input: { days: DayRow[]; jobs: JobRow[]; now: Date }): DashboardV1 {
+export function buildDashboard(input: {
+  total: Total;
+  lastRun: LastRun | undefined;
+  lambdas: DashboardLambdas;
+  days: DayRow[];
+  jobs: JobRow[];
+  now: Date;
+}): DashboardV1 {
+  const { total, lastRun, lambdas, jobs } = input;
   const days = [...input.days].sort((a, b) => a.date.localeCompare(b.date));
-  const newestLastRun = [...days].reverse().find((d) => d.lastRun)?.lastRun ?? null;
-
-  const skillTotals = new Map<string, number>();
-  for (const d of days) {
-    for (const [name, n] of Object.entries(d.skills)) {
-      const key = canonicalSkill(name);
-      skillTotals.set(key, (skillTotals.get(key) ?? 0) + n);
-    }
-  }
 
   const doc: DashboardV1 = {
     contract: 'dashboard',
     version: 1,
     generatedAt: input.now.toISOString(),
-    totals: counts(days.reduce((c, d) => addCounts(c, d.counts), ZERO_COUNTS)),
-    lastRun: newestLastRun && {
-      runId: newestLastRun.runId,
-      finishedAt: newestLastRun.finishedAt,
-      status: newestLastRun.status,
-      counts: counts(newestLastRun.counts),
-    },
-    lambdas: {
-      crawler: lambdaStats(days.map((d) => d.crawler)),
-      processor: lambdaStats(days.map((d) => d.processor)),
-    },
+    totals: counts(total.counts),
+    lastRun: lastRun
+      ? {
+          runId: lastRun.runId,
+          finishedAt: lastRun.finishedAt,
+          status: lastRun.status,
+          counts: counts(lastRun.counts),
+        }
+      : null,
+    lambdas,
     ai: {
-      lastRun: usage(newestLastRun?.usage ?? ZERO_USAGE),
-      total: usage(days.reduce((u, d) => addUsage(u, d.usage), ZERO_USAGE)),
+      lastRun: usage(lastRun?.usage ?? ZERO_USAGE),
+      total: usage({ ...total.usage, costUsd: round(total.usage.costUsd, 6) }),
     },
-    recentJobs: newestJobs(input.jobs).map((j) => ({
+    recentJobs: newestJobs(jobs).map((j) => ({
       date: j.date,
       source: j.source,
       company: cutCodePoints(j.company, DASHBOARD_LIMITS.jobText),
@@ -287,16 +311,13 @@ export function buildDashboard(input: { days: DayRow[]; jobs: JobRow[]; now: Dat
       advice: j.advice === null ? null : cutCodePoints(j.advice, DASHBOARD_LIMITS.advice),
       skills: canonicalSkills(j.skills),
     })),
-    skills: [...skillTotals]
-      .filter(([, n]) => n > 0)
-      .sort(([a, x], [b, y]) => y - x || a.localeCompare(b))
-      .map(([name, jobs]) => ({ name, jobs })),
+    skills: skillCounts(jobs),
     daily: days.map((d) => ({
       date: d.date,
       counts: counts(d.counts),
       usage: usage(d.usage),
-      crawler: lambdaStats([d.crawler]),
-      processor: lambdaStats([d.processor]),
+      crawler: lambdaStats(d.crawler),
+      processor: lambdaStats(d.processor),
     })),
   };
   return DashboardV1Schema.parse(doc);

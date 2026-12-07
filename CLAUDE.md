@@ -64,7 +64,7 @@ JSON Schemas are the source of truth for everything crossing a function boundary
 
 ### Dashboard (`src/dashboard/`, Node.js 24; design in `docs/dashboard.md`)
 
-A third function, outside the pipeline: CloudWatch Logs subscription filters on the crawler's and processor's log groups invoke it. `handler.ts` merges summary lines and `platform.report` into `RUN` rows (`logs.ts`, `store.ts`), `rebuild.ts` recomputes today's and yesterday's `DAY` rows with the pure `buildDay()` / `buildDashboard()` (`build.ts`) and uploads `data/dashboard.json` (contract `dashboard.v1`) to S3 with an `If-Match` / `If-None-Match` write, retrying once on a conflict. The processor writes the `JOB` rows (`jobs.ts`). Bundle `dist-dashboard/`; S3 code must never be imported from `src/handler.ts`.
+A third function, outside the pipeline: CloudWatch Logs subscription filters on the crawler's and processor's log groups invoke it. `handler.ts` merges summary lines and `platform.report` into `RUN` rows (`logs.ts`, `store.ts`) and adds each summary line once to the all-time `TOTAL` row (a transaction that also marks the `RUN` row `counted_at`; never `PutItem` on `TOTAL`), `rebuild.ts` recomputes today's and yesterday's `DAY` rows, `LAST_RUN` and the 7-day Lambda statistics with the pure functions in `build.ts` and uploads `data/dashboard.json` (contract `dashboard.v1`) to S3 with an `If-Match` / `If-None-Match` write, retrying once on a conflict. The processor writes the `JOB` rows (`jobs.ts`). `JOB`, `RUN` and `DAY` rows expire after 21 days; `TOTAL` and `LAST_RUN` never do. Bundle `dist-dashboard/`; S3 code must never be imported from `src/handler.ts`.
 
 ### Configuration
 
