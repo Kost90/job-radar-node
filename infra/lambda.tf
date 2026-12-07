@@ -108,6 +108,8 @@ resource "aws_lambda_function" "processor" {
         LLM_MAX_JOBS     = tostring(var.llm_max_jobs)
         # longer than one invocation can live, shorter than the queue's visibility timeout
         CLAIM_STALE_SECONDS = tostring(2 * var.processor_timeout)
+        # written jobs are also saved for the public page (dashboard.tf); a failed write is only a warning
+        DASHBOARD_TABLE_NAME = aws_dynamodb_table.dashboard.name
       },
       var.enable_ai_and_telegram ? local.ssm_params : {},
     )

@@ -17,12 +17,15 @@ locals {
   functions = {
     crawler   = aws_lambda_function.crawler.function_name
     processor = aws_lambda_function.processor.function_name
+    dashboard = aws_lambda_function.dashboard.function_name
   }
 }
 
-# Any failed invocation (an exception in the handler, a timeout, a crash during init).
+# Crawler and processor: any failed invocation (an exception in the handler, a timeout, a crash during init).
 # crawler: every board failed, or SQS did not take the messages.
 # processor: DynamoDB or the sheet failed (the batch is retried; a bad message alone goes to the DLQ instead).
+# dashboard: 3 errors = a delivery that failed for good (the first attempt and Lambda's 2 retries). Fewer are normal:
+# overlapping rebuilds can conflict on the S3 upload, and the retry repairs it. The pipeline is not affected.
 resource "aws_cloudwatch_metric_alarm" "errors" {
   for_each = local.functions
 
@@ -36,7 +39,7 @@ resource "aws_cloudwatch_metric_alarm" "errors" {
   period              = 3600
   evaluation_periods  = 1
   comparison_operator = "GreaterThanOrEqualToThreshold"
-  threshold           = 1
+  threshold           = each.key == "dashboard" ? 3 : 1
   treat_missing_data  = "notBreaching" # no invocation in the hour = no errors, not "unknown"
 
   alarm_actions = [aws_sns_topic.alarms.arn]

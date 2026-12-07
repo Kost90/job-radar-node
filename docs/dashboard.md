@@ -1,6 +1,6 @@
 # job-radar dashboard
 
-A public portfolio page showing the results of each run. Status: designed, not implemented.
+A public portfolio page showing the results of each run. Status: steps 1-5 of the [implementation steps](#implementation-steps) are written; nothing is deployed yet.
 
 ## Summary
 
@@ -259,16 +259,18 @@ Steps 1-5 make the data appear in S3 (first PR); steps 6-8 add the page (second 
   - `build.ts`: `buildDay()` skips the counts of a crawler `run failed` line but keeps the run in `invocations` and `failed`; the 7-day `lambdas` (`buildLambdas()`), `LAST_RUN` from all unexpired `RUN` rows (`buildLastRun()`), skills from `JOB` rows, `buildDashboard()` from `TOTAL`, `LAST_RUN`, `DAY` and `JOB` rows;
   - `rebuild.ts`, `handler.ts`, `local.ts`, and their tests;
   - `contracts/dashboard.v1.schema.json`: descriptions of `skills` (last 21 days) and `lambdas` (last 7 days). Annotations only: the shape and version stay.
-- [ ] **4. Terraform.** Capacity 10 RCU / 5 WCU (see [Cost](#cost)). Zip `dist-dashboard/` (not `dist/`) for the function. `infra/dashboard.tf`:
-  - table with `ttl { attribute_name = "expires_at" }`;
+- [x] **4. Terraform.** Capacity 10 RCU / 5 WCU (see [Cost](#cost)). Zip `dist-dashboard/` (not `dist/`) for the function. `infra/dashboard.tf`:
+  - table with `ttl { attribute_name = "expires_at" }` and deletion protection (`TOTAL` cannot be rebuilt);
   - function with reserved concurrency;
   - role with `dynamodb:Query`, `GetItem`, `UpdateItem`, `PutItem`, `DeleteItem` on the table (`TransactWriteItems` is authorized by the `UpdateItem` of each item); `s3:GetObject`, `s3:PutObject` on `data/dashboard.json`; and `s3:ListBucket` on the bucket ARN, **without a condition**. Without `ListBucket`, `HeadObject` on the missing key answers 403 instead of 404 and the first upload never happens. Do not narrow it with `s3:prefix`: only list requests carry that key, so a HeadObject request does not match the condition and still gets 403. Listing reveals nothing: the bucket holds only the public site;
   - log group;
   - a daily EventBridge Scheduler rebuild with `{}` shortly after midnight UTC, independent of `schedule_enabled`: it moves the 7- and 21-day windows when there are no runs and counts lines that were missed;
   - subscription filters that forward only the lines the dashboard reads: crawler `{ ($.type = "platform.report") || ($.msg = "run finished") || ($.msg = "run failed") }`, processor `{ ($.type = "platform.report") || ($.message = "batch finished") || ($.message = "batch failed") }`.
 
-  Also `infra/web.tf` (bucket, CloudFront, OAC, default root object), processor `PutItem` in `iam.tf`, the function in `alarms.tf`, outputs for bucket, distribution id and URL.
-- [ ] **5. Bootstrap IAM** (`infra/bootstrap/github-oidc.tf`, applied by hand before merging). S3 on `job-radar-web-*` only (`job-radar-*` would include the state bucket), CloudFront, subscription-filter reads for the plan role.
+  Also `infra/web.tf` (bucket, CloudFront, OAC, default root object), processor `PutItem` in `iam.tf`, the function in `alarms.tf` (3 errors in an hour, not 1: a single upload conflict is repaired by Lambda's retry), outputs for bucket, distribution id and URL. `deploy.yml` smoke-tests the function with `{}`, which also creates the first `data/dashboard.json`. A custom 404 page waits for the site (step 7): until then a missing path answers 403.
+- [x] **5. Bootstrap IAM** (`infra/bootstrap/github-oidc.tf`, applied by hand **before merging** step 4: without it the apply stops halfway).
+  - Apply role: `s3:*` on the bucket `job-radar-web-<account id>` only (the exact name: `job-radar-*` would include the state bucket, and a wildcard also matches other accounts' buckets). CloudFront: read all distributions of the account; create, update, delete and invalidate only those tagged `Project = job-radar` (their ids are random, so there is no name to limit by); manage all origin access controls, which have no tags. `TagResource` is needed to create the distribution: `default_tags` are sent with the create call. The rest of step 4 is covered by the existing `job-radar*` prefixes.
+  - Plan role, to refresh what step 4 created: the subscription filters, `lambda:GetPolicy` (for `aws_lambda_permission`; `lambda:GetFunction*` does not include it), the CloudFront reads, and the bucket's configuration with `s3:ListBucket` (without it the provider takes the bucket for missing and every plan wants to create it).
 - [ ] **6. Frontend.** `web/` with App Router, TypeScript and `output: 'export'`: stat tiles, charts, jobs table, skills chart. Sample JSON in `web/public/data/` for local work.
 - [ ] **7. CI/CD.** A `web` job in `ci.yml`. In `deploy.yml`, build `web/` before AWS credentials are configured; after apply run `aws s3 sync web/out s3://<bucket> --delete --exclude "data/*"` and a CloudFront invalidation.
 - [ ] **8. Docs.** `CLAUDE.md`, `README.md`, `.gitignore` (`web/.next`, `web/out`).
