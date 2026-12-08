@@ -36,7 +36,7 @@ resource "aws_iam_role_policy" "crawler" {
   policy = data.aws_iam_policy_document.crawler.json
 }
 
-# ---- processor role: read the queue, the seen table, the secrets ----
+# ---- processor role: read the queue, the seen table, the secrets; add jobs to the dashboard table ----
 
 resource "aws_iam_role" "processor" {
   name               = "${local.processor_name}-lambda"
@@ -69,6 +69,12 @@ data "aws_iam_policy_document" "processor" {
   }
 
   statement {
+    sid       = "DashboardJobs"
+    actions   = ["dynamodb:PutItem"]
+    resources = [aws_dynamodb_table.dashboard.arn]
+  }
+
+  statement {
     sid       = "ReadSecrets"
     actions   = ["ssm:GetParameter"]
     resources = ["arn:aws:ssm:${var.region}:${local.account_id}:parameter${var.ssm_prefix}*"]
@@ -93,7 +99,7 @@ resource "aws_iam_role_policy" "processor" {
   policy = data.aws_iam_policy_document.processor.json
 }
 
-# ---- Scheduler role: may only invoke the crawler ----
+# ---- Scheduler role: may only invoke the crawler (daily run) and the dashboard (daily rebuild) ----
 
 data "aws_iam_policy_document" "scheduler_assume" {
   statement {
@@ -121,7 +127,7 @@ resource "aws_iam_role" "scheduler" {
 data "aws_iam_policy_document" "scheduler" {
   statement {
     actions   = ["lambda:InvokeFunction"]
-    resources = [aws_lambda_function.crawler.arn]
+    resources = [aws_lambda_function.crawler.arn, aws_lambda_function.dashboard.arn]
   }
 }
 

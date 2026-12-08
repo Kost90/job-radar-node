@@ -74,7 +74,7 @@ A third function, outside the pipeline: CloudWatch Logs subscription filters on 
 
 ### Infrastructure (`infra/`)
 
-Terraform (S3 state with native locking): `lambda.tf` (both functions, event source mapping: batch 100, window 60 s, `ReportBatchItemFailures`, max concurrency 2), `sqs.tf` (queue: visibility 6× processor timeout, DLQ after `max_receive_count`), `iam.tf` (one role per function), `alarms.tf` (Errors per function + DLQ). `infra/bootstrap/` is one-time setup (state bucket, OIDC provider, CI roles), applied by hand — CI cannot widen its own permissions, so new AWS resource types need a bootstrap apply first. PRs get a plan comment; merges to main apply and smoke-test both functions.
+Terraform (S3 state with native locking): `lambda.tf` (crawler and processor, event source mapping: batch 100, window 60 s, `ReportBatchItemFailures`, max concurrency 2), `sqs.tf` (queue: visibility 6× processor timeout, DLQ after `max_receive_count`), `iam.tf` (one role per function), `alarms.tf` (Errors per function + DLQ), `dashboard.tf` (dashboard table, function, role, log subscription filters, daily rebuild), `web.tf` (private S3 bucket behind CloudFront). `infra/bootstrap/` is one-time setup (state bucket, OIDC provider, CI roles), applied by hand — CI cannot widen its own permissions directly, so new AWS resource types need a bootstrap apply first. PRs get a plan comment; merges to main apply and smoke-test all three functions.
 
 ### Key design constraints
 
@@ -82,7 +82,7 @@ Terraform (S3 state with native locking): `lambda.tf` (both functions, event sou
 - **LLM runs after the claim** — cost scales with new jobs (~a few/day), not the crawl (thousands).
 - **The crawler has no secrets and no table access** — only `sqs:SendMessage`.
 - **Resume is validated JSON in SSM** — a parse error fails the cold start, not mid-run. No PII enters Terraform state.
-- **DynamoDB on provisioned 1 RCU / 5 WCU**; **SSM Standard Parameters**; **SQS** idle polling stays inside the free tier.
+- **DynamoDB on provisioned capacity** (seen table 1 RCU / 5 WCU, dashboard table 10 / 5); **SSM Standard Parameters**; **SQS** idle polling stays inside the free tier.
 
 ## Code conventions
 

@@ -3,7 +3,7 @@ import { analyzeMetafile, build } from 'esbuild';
 
 const BUDGET_KB = 1024;
 
-// One bundle per Node function. Each output folder is zipped whole by Terraform (infra/lambda.tf), so they never nest.
+// One bundle per Node function. Each output folder is zipped whole by Terraform (infra/*.tf), so they never nest.
 const BUNDLES = [
   { name: 'processor', entry: 'src/handler.ts', outdir: 'dist' },
   { name: 'dashboard', entry: 'src/dashboard/handler.ts', outdir: 'dist-dashboard' },
