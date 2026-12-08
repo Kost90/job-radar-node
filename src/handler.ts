@@ -5,6 +5,7 @@ import type { Context, SQSBatchResponse } from 'aws-lambda';
 import * as z from 'zod/mini';
 import { dynamoLlmBudget } from './budget.ts';
 import { SqsEventSchema } from './contracts.ts';
+import { dynamoDashboardJobs } from './dashboard/jobs.ts';
 import { parseServiceAccountKey, rotatingTokenProvider } from './lib/google-auth.ts';
 import { anthropic, costUsd } from './llm.ts';
 import { telegram } from './notify.ts';
@@ -19,6 +20,8 @@ import { sheetsSink } from './sheets.ts';
 const env = z
   .object({
     TABLE_NAME: z.string(),
+    // the public dashboard's table (docs/dashboard.md); unset = no dashboard rows
+    DASHBOARD_TABLE_NAME: z.optional(z.string().check(z.minLength(1))),
     GOOGLE_KEY_PARAM: z.string(),
     SPREADSHEET_ID: z.string(),
     SHEET_NAME: z._default(z.string(), 'Jobs'),
@@ -47,6 +50,9 @@ const dynamo = new DynamoDBClient({});
 const staleAfterSeconds = Number(env.CLAIM_STALE_SECONDS);
 const seen = dynamoSeenStore({ client: dynamo, tableName: env.TABLE_NAME, staleAfterSeconds });
 const budget = dynamoLlmBudget({ client: dynamo, tableName: env.TABLE_NAME, maxPerDay: Number(env.LLM_MAX_JOBS) });
+const dashboard = env.DASHBOARD_TABLE_NAME
+  ? dynamoDashboardJobs({ client: dynamo, tableName: env.DASHBOARD_TABLE_NAME })
+  : undefined;
 
 // Powertools caches the value for 15 minutes: warm invocations skip SSM, a rotated key arrives without a redeploy
 const secret = (name: string) => async () => {
@@ -129,7 +135,7 @@ export const handler = async (event: unknown, context: Context): Promise<SQSBatc
 
   let result: Awaited<ReturnType<typeof processBatch>>;
   try {
-    result = await processBatch({ seen, sink, scorer, budget, notifier, sheetUrl }, Records);
+    result = await processBatch({ seen, sink, scorer, budget, notifier, sheetUrl, dashboard }, Records);
   } catch (err) {
     if (err instanceof BatchError) {
       for (const w of err.summary.warnings) logger.warn(w);
@@ -155,6 +161,8 @@ const numbers = (s: BatchSummary) => ({
   notified: s.notified,
   // the crawler run(s) the messages came from, to follow one day through both log groups
   runIds: s.runIds,
+  // the same split per run, for the dashboard's "last run" when one batch holds several runs
+  byRun: s.byRun,
   inputTokens: s.usage.inputTokens,
   outputTokens: s.usage.outputTokens,
   llmCostUsd: Number(costUsd(s.usage).toFixed(5)),

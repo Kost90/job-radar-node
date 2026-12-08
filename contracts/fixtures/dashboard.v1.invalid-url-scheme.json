@@ -1,0 +1,147 @@
+{
+  "contract": "dashboard",
+  "version": 1,
+  "generatedAt": "2026-12-03T07:02:10Z",
+  "totals": {
+    "fetched": 4200,
+    "matched": 12,
+    "enqueued": 12,
+    "written": 5,
+    "aiScored": 5,
+    "failedBoards": 2
+  },
+  "lastRun": {
+    "runId": "example-run-id",
+    "finishedAt": "2026-12-03T07:02:05Z",
+    "status": "success",
+    "counts": {
+      "fetched": 4200,
+      "matched": 12,
+      "enqueued": 12,
+      "written": 5,
+      "aiScored": 5,
+      "failedBoards": 2
+    }
+  },
+  "lambdas": {
+    "crawler": {
+      "invocations": 1,
+      "failed": 0,
+      "coldStartSec": {
+        "last": 0.12,
+        "min": 0.12,
+        "max": 0.12,
+        "avg": 0.12
+      },
+      "durationSec": {
+        "last": 48.3,
+        "min": 48.3,
+        "max": 48.3,
+        "avg": 48.3
+      }
+    },
+    "processor": {
+      "invocations": 1,
+      "failed": 0,
+      "coldStartSec": {
+        "last": 0.85,
+        "min": 0.85,
+        "max": 0.85,
+        "avg": 0.85
+      },
+      "durationSec": {
+        "last": 9.4,
+        "min": 9.4,
+        "max": 9.4,
+        "avg": 9.4
+      }
+    }
+  },
+  "ai": {
+    "lastRun": {
+      "inputTokens": 12000,
+      "outputTokens": 900,
+      "costUsd": 0.00165
+    },
+    "total": {
+      "inputTokens": 12000,
+      "outputTokens": 900,
+      "costUsd": 0.00165
+    }
+  },
+  "recentJobs": [
+    {
+      "date": "2026-12-03",
+      "source": "greenhouse",
+      "company": "example-co",
+      "title": "Backend Engineer",
+      "location": "London",
+      "url": "javascript:alert(1)",
+      "keywordScore": 80,
+      "aiScore": 72,
+      "recommendation": "tailor_resume",
+      "advice": "Move the AWS and TypeScript experience to the top.",
+      "skills": ["typescript", "aws"]
+    }
+  ],
+  "skills": [
+    {
+      "name": "typescript",
+      "jobs": 4
+    },
+    {
+      "name": "aws",
+      "jobs": 3
+    }
+  ],
+  "daily": [
+    {
+      "date": "2026-12-03",
+      "counts": {
+        "fetched": 4200,
+        "matched": 12,
+        "enqueued": 12,
+        "written": 5,
+        "aiScored": 5,
+        "failedBoards": 2
+      },
+      "usage": {
+        "inputTokens": 12000,
+        "outputTokens": 900,
+        "costUsd": 0.00165
+      },
+      "crawler": {
+        "invocations": 1,
+        "failed": 0,
+        "coldStartSec": {
+          "last": 0.12,
+          "min": 0.12,
+          "max": 0.12,
+          "avg": 0.12
+        },
+        "durationSec": {
+          "last": 48.3,
+          "min": 48.3,
+          "max": 48.3,
+          "avg": 48.3
+        }
+      },
+      "processor": {
+        "invocations": 1,
+        "failed": 0,
+        "coldStartSec": {
+          "last": 0.85,
+          "min": 0.85,
+          "max": 0.85,
+          "avg": 0.85
+        },
+        "durationSec": {
+          "last": 9.4,
+          "min": 9.4,
+          "max": 9.4,
+          "avg": 9.4
+        }
+      }
+    }
+  ]
+}

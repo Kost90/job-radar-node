@@ -1,0 +1,186 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/Kost90/job-radar-node/contracts/dashboard.v1.schema.json",
+  "title": "dashboard v1",
+  "description": "Public data of the dashboard page: S3 data/dashboard.json.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "contract",
+    "version",
+    "generatedAt",
+    "totals",
+    "lastRun",
+    "lambdas",
+    "ai",
+    "recentJobs",
+    "skills",
+    "daily"
+  ],
+  "properties": {
+    "contract": { "const": "dashboard" },
+    "version": { "const": 1 },
+    "generatedAt": { "$ref": "#/$defs/timestamp" },
+    "totals": { "$ref": "#/$defs/counts" },
+    "lastRun": {
+      "oneOf": [
+        { "type": "null" },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["runId", "finishedAt", "status", "counts"],
+          "properties": {
+            "runId": { "type": "string", "minLength": 1, "maxLength": 128 },
+            "finishedAt": { "$ref": "#/$defs/timestamp" },
+            "status": { "enum": ["success", "failed"] },
+            "counts": { "$ref": "#/$defs/counts" }
+          }
+        }
+      ]
+    },
+    "lambdas": {
+      "description": "Invocations of the last 7 days (UTC dates, today included)",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["crawler", "processor"],
+      "properties": {
+        "crawler": { "$ref": "#/$defs/lambdaStats" },
+        "processor": { "$ref": "#/$defs/lambdaStats" }
+      }
+    },
+    "ai": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["lastRun", "total"],
+      "properties": {
+        "lastRun": { "$ref": "#/$defs/usage" },
+        "total": { "$ref": "#/$defs/usage" }
+      }
+    },
+    "recentJobs": { "type": "array", "maxItems": 30, "items": { "$ref": "#/$defs/job" } },
+    "skills": {
+      "description": "Jobs written in the last 21 days per skill, most frequent first",
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["name", "jobs"],
+        "properties": {
+          "name": { "type": "string", "minLength": 1 },
+          "jobs": { "type": "integer", "minimum": 1, "maximum": 9007199254740991 }
+        }
+      }
+    },
+    "daily": {
+      "description": "The last 21 days, oldest first, for charts",
+      "type": "array",
+      "items": { "$ref": "#/$defs/day" }
+    }
+  },
+  "$defs": {
+    "timestamp": {
+      "description": "RFC 3339 with seconds, upper-case T and Z, no leap second: what Date.toISOString() writes and Zod accepts. The pattern holds on its own, for validators that treat format as an annotation; only a day the month lacks (02-30) needs format.",
+      "type": "string",
+      "format": "date-time",
+      "pattern": "^\\d{4}-(0[1-9]|1[0-2])-(0[1-9]|[12]\\d|3[01])T([01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(\\.\\d+)?(Z|[+-]([01]\\d|2[0-3]):[0-5]\\d)$"
+    },
+    "count": {
+      "description": "Up to 2^53 - 1, the largest integer a JavaScript number holds exactly",
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 9007199254740991
+    },
+    "seconds": { "type": ["number", "null"], "minimum": 0 },
+    "counts": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["fetched", "matched", "enqueued", "written", "aiScored", "failedBoards"],
+      "properties": {
+        "fetched": { "$ref": "#/$defs/count" },
+        "matched": { "$ref": "#/$defs/count" },
+        "enqueued": { "$ref": "#/$defs/count" },
+        "written": { "$ref": "#/$defs/count" },
+        "aiScored": { "$ref": "#/$defs/count" },
+        "failedBoards": { "$ref": "#/$defs/count" }
+      }
+    },
+    "timing": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["last", "min", "max", "avg"],
+      "properties": {
+        "last": { "$ref": "#/$defs/seconds" },
+        "min": { "$ref": "#/$defs/seconds" },
+        "max": { "$ref": "#/$defs/seconds" },
+        "avg": { "$ref": "#/$defs/seconds" }
+      }
+    },
+    "lambdaStats": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["invocations", "failed", "coldStartSec", "durationSec"],
+      "properties": {
+        "invocations": { "$ref": "#/$defs/count" },
+        "failed": { "$ref": "#/$defs/count" },
+        "coldStartSec": { "$ref": "#/$defs/timing" },
+        "durationSec": { "$ref": "#/$defs/timing" }
+      }
+    },
+    "usage": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["inputTokens", "outputTokens", "costUsd"],
+      "properties": {
+        "inputTokens": { "$ref": "#/$defs/count" },
+        "outputTokens": { "$ref": "#/$defs/count" },
+        "costUsd": { "type": "number", "minimum": 0 }
+      }
+    },
+    "job": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "date",
+        "source",
+        "company",
+        "title",
+        "location",
+        "url",
+        "keywordScore",
+        "aiScore",
+        "recommendation",
+        "advice",
+        "skills"
+      ],
+      "properties": {
+        "date": { "type": "string", "format": "date" },
+        "source": { "enum": ["greenhouse", "ashby", "workable"] },
+        "company": { "type": "string", "minLength": 1, "maxLength": 300 },
+        "title": { "type": "string", "minLength": 1, "maxLength": 300 },
+        "location": { "type": "string", "maxLength": 300 },
+        "url": { "type": "string", "pattern": "^https?://" },
+        "keywordScore": { "type": "integer", "minimum": 0, "maximum": 100 },
+        "aiScore": { "type": ["integer", "null"], "minimum": 0, "maximum": 100 },
+        "recommendation": { "enum": ["apply_as_is", "tailor_resume", "skip", null] },
+        "advice": {
+          "description": "LLM output, cut by the producer to fit",
+          "type": ["string", "null"],
+          "maxLength": 1000
+        },
+        "skills": { "type": "array", "items": { "type": "string" } }
+      }
+    },
+    "day": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["date", "counts", "usage", "crawler", "processor"],
+      "properties": {
+        "date": { "type": "string", "format": "date" },
+        "counts": { "$ref": "#/$defs/counts" },
+        "usage": { "$ref": "#/$defs/usage" },
+        "crawler": { "$ref": "#/$defs/lambdaStats" },
+        "processor": { "$ref": "#/$defs/lambdaStats" }
+      }
+    }
+  }
+}

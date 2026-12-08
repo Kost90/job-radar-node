@@ -16,7 +16,9 @@
     "lint:fix": "biome check --write .",
     "package": "npm run build && node scripts/package.mjs",
     "try:llm": "node --env-file-if-exists=.env --import tsx src/try-llm.ts",
-    "crawl": "go run -C crawler ./cmd/local"
+    "crawl": "go run -C crawler ./cmd/local -out ../jobs.ndjson",
+    "crawl:score": "npm run crawl && npm run dev -- --input jobs.ndjson --dry-run",
+    "dashboard": "node --env-file-if-exists=.env --import tsx src/dashboard/local.ts"
   },
   "keywords": [],
   "author": "",
@@ -29,6 +31,7 @@
     "@aws-lambda-powertools/logger": "^2.36.0",
     "@aws-lambda-powertools/parameters": "^2.36.0",
     "@aws-sdk/client-dynamodb": "^3.1156.0",
+    "@aws-sdk/client-s3": "^3.1156.0",
     "@aws-sdk/client-ssm": "^3.1156.0",
     "p-limit": "^7.3.3",
     "zod": "^4.6.7"

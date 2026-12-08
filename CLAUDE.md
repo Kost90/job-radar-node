@@ -11,14 +11,17 @@ npm run lint                    # biome check (src, test, scripts, config, contr
 npm run lint:fix                # biome check --write
 npm test                        # Node tests (vitest), incl. contract tests
 npm run test:crawler            # Go tests: go test -C crawler ./...
-npm run build                   # processor bundle via scripts/build.mjs -> dist/ (budget 1 MB)
+npm run build                   # Node bundles via scripts/build.mjs -> dist/ (processor), dist-dashboard/ (budget 1 MB each)
 npm run build:crawler           # crawler binary via scripts/build-crawler.mjs -> crawler/dist/bootstrap
 npm run package                 # build + zip the processor
 
-npm run crawl                   # Go crawler locally, dry run (sends nothing)
-go run -C crawler ./cmd/local -print | npm run dev -- --dry-run   # crawler -> processor, writes nothing
+npm run crawl                   # Go crawler locally, dry run (sends nothing); saves matches to jobs.ndjson
+npm run crawl:score             # crawl && processor dry run on jobs.ndjson -> results-dd-mm-yyyy.ndjson
+npm run dev -- --input jobs.ndjson --dry-run   # processor + AI scoring, claims in memory, results to results-dd-mm-yyyy.ndjson
+go run -C crawler ./cmd/local -print | npm run dev -- --dry-run   # the same, piped
 npm run dev -- --input jobs.ndjson   # processor on saved messages, writes to the real sheet
 npm run try:llm -- --input jobs.ndjson   # LLM prompt playground; writes nothing
+npm run dashboard -- --out dashboard.json   # dashboard.json from the real dashboard table; writes nothing
 ```
 
 The dev scripts load `.env` (copy from `.env.example`). On Windows, run vitest from a shell whose working directory starts with an uppercase `C:\`: with a lowercase `c:` vitest loads twice and every suite fails with "failed to find the current suite".
@@ -59,6 +62,10 @@ JSON Schemas are the source of truth for everything crossing a function boundary
 
 `src/handler.ts`: top-level `await` performs all init (SSM reads, Google key validation, resume parse) **at cold start**. The invoke phase takes an `SQSEvent` and returns `{ batchItemFailures }`. `{"Records": []}` exercises the cold start only (deploy smoke test).
 
+### Dashboard (`src/dashboard/`, Node.js 24; design in `docs/dashboard.md`)
+
+A third function, outside the pipeline: CloudWatch Logs subscription filters on the crawler's and processor's log groups invoke it. `handler.ts` merges summary lines and `platform.report` into `RUN` rows (`logs.ts`, `store.ts`) and adds each summary line once to the all-time `TOTAL` row (a transaction that also marks the `RUN` row `counted_at`; never `PutItem` on `TOTAL`), `rebuild.ts` recomputes today's and yesterday's `DAY` rows, `LAST_RUN` and the 7-day Lambda statistics with the pure functions in `build.ts` and uploads `data/dashboard.json` (contract `dashboard.v1`) to S3 with an `If-Match` / `If-None-Match` write, retrying once on a conflict. The processor writes the `JOB` rows (`jobs.ts`). `JOB`, `RUN` and `DAY` rows expire after 21 days; `TOTAL` and `LAST_RUN` never do. Bundle `dist-dashboard/`; S3 code must never be imported from `src/handler.ts`.
+
 ### Configuration
 
 - `crawler/internal/config/companies.json` — `{ ats, slug }` list; `ats` is `greenhouse | ashby | workable`, slug `^[A-Za-z0-9._-]+$`
@@ -67,7 +74,7 @@ JSON Schemas are the source of truth for everything crossing a function boundary
 
 ### Infrastructure (`infra/`)
 
-Terraform (S3 state with native locking): `lambda.tf` (both functions, event source mapping: batch 100, window 60 s, `ReportBatchItemFailures`, max concurrency 2), `sqs.tf` (queue: visibility 6× processor timeout, DLQ after `max_receive_count`), `iam.tf` (one role per function), `alarms.tf` (Errors per function + DLQ). `infra/bootstrap/` is one-time setup (state bucket, OIDC provider, CI roles), applied by hand — CI cannot widen its own permissions, so new AWS resource types need a bootstrap apply first. PRs get a plan comment; merges to main apply and smoke-test both functions.
+Terraform (S3 state with native locking): `lambda.tf` (crawler and processor, event source mapping: batch 100, window 60 s, `ReportBatchItemFailures`, max concurrency 2), `sqs.tf` (queue: visibility 6× processor timeout, DLQ after `max_receive_count`), `iam.tf` (one role per function), `alarms.tf` (Errors per function + DLQ), `dashboard.tf` (dashboard table, function, role, log subscription filters, daily rebuild), `web.tf` (private S3 bucket behind CloudFront). `infra/bootstrap/` is one-time setup (state bucket, OIDC provider, CI roles), applied by hand — CI cannot widen its own permissions directly, so new AWS resource types need a bootstrap apply first. PRs get a plan comment; merges to main apply and smoke-test all three functions.
 
 ### Key design constraints
 
@@ -75,7 +82,7 @@ Terraform (S3 state with native locking): `lambda.tf` (both functions, event sou
 - **LLM runs after the claim** — cost scales with new jobs (~a few/day), not the crawl (thousands).
 - **The crawler has no secrets and no table access** — only `sqs:SendMessage`.
 - **Resume is validated JSON in SSM** — a parse error fails the cold start, not mid-run. No PII enters Terraform state.
-- **DynamoDB on provisioned 1 RCU / 5 WCU**; **SSM Standard Parameters**; **SQS** idle polling stays inside the free tier.
+- **DynamoDB on provisioned capacity** (seen table 1 RCU / 5 WCU, dashboard table 10 / 5); **SSM Standard Parameters**; **SQS** idle polling stays inside the free tier.
 
 ## Code conventions
 

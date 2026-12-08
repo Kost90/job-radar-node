@@ -49,7 +49,7 @@ jobs:
 
       - run: npm ci
         working-directory: .
-      # archive_file zips both artifacts, so the plan needs them built
+      # archive_file zips all three artifacts, so the plan needs them built
       - run: npm run build && npm run build:crawler
         working-directory: .
 
@@ -143,11 +143,26 @@ jobs:
       - run: terraform init -backend-config="bucket=${{ vars.TF_STATE_BUCKET }}"
       - run: terraform plan -out=tfplan
       - run: terraform apply tfplan
+        id: apply
+
+      # dashboard: {} rebuilds data/dashboard.json from the table (the first one creates it). Runs first: the log lines
+      # of the other two smoke tests start rebuilds of their own. Safe to repeat, so the CLI may retry.
+      # The other two run even if it fails: a broken dashboard must not hide a broken pipeline
+      - name: Smoke test dashboard
+        run: |
+          aws lambda invoke \
+            --cli-read-timeout 90 \
+            --function-name "$(terraform output -raw dashboard_function_name)" \
+            --cli-binary-format raw-in-base64-out \
+            --payload '{}' \
+            out.json | tee invoke.json
+          if grep -q FunctionError invoke.json; then cat out.json; exit 1; fi
 
       # crawler: a dry run crawls and filters for real but sends nothing (contracts/crawler-response.v1)
       # the CLI's default 60 s read timeout is shorter than a real crawl: wait past the function's
       # timeout (crawler_timeout + margin), and don't retry, which would invoke it again
       - name: Smoke test crawler
+        if: ${{ !cancelled() && steps.apply.outcome == 'success' }}
         env:
           AWS_MAX_ATTEMPTS: 1
         run: |
@@ -163,6 +178,7 @@ jobs:
 
       # processor: an empty batch runs the whole cold start (SSM, Google key, resume) and touches nothing
       - name: Smoke test processor
+        if: ${{ !cancelled() && steps.apply.outcome == 'success' }}
         env:
           AWS_MAX_ATTEMPTS: 1
         run: |

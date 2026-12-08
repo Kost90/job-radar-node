@@ -65,9 +65,9 @@ Run locally
 ```bash
 npm ci
 cp .env.example .env # fill in; RESUME_FILE points to a resume.json outside the repo
-npm run crawl                                  # Go crawler, dry run: prints the best matches
-go run -C crawler ./cmd/local -print > jobs.ndjson   # the messages it would send, one per line
-npm run dev -- --input jobs.ndjson --dry-run   # Node processor on them: claims in memory, writes nothing
+npm run crawl                                  # Go crawler, dry run: prints the best matches, saves them to jobs.ndjson
+npm run crawl:score                            # crawl, then (only if it succeeded) the dry run below
+npm run dev -- --input jobs.ndjson --dry-run   # Node processor + AI scoring: claims in memory, results to results-dd-mm-yyyy.ndjson
 go run -C crawler ./cmd/local -print | npm run dev -- --dry-run   # the same, piped
 npm run try:llm -- --input jobs.ndjson         # prompt playground, writes nothing
 npm test && npm run test:crawler
@@ -75,6 +75,6 @@ npm test && npm run test:crawler
 
 Deploy
 Infrastructure is Terraform in infra/ (state in S3 with native locking). Pull requests get a
-plan comment; merges to main apply and run a smoke test of both functions: a crawler dry run and an
-empty batch for the processor. One-time setup lives in infra/bootstrap/ (state bucket, OIDC provider,
+plan comment; merges to main apply and run a smoke test of each function: a dashboard rebuild, a crawler
+dry run and an empty batch for the processor. One-time setup lives in infra/bootstrap/ (state bucket, OIDC provider,
 CI roles); apply it again by hand whenever the CI roles need new permissions.

@@ -1,9 +1,13 @@
 # GitHub Actions -> AWS without stored keys.
-# Lives in bootstrap on purpose: CI must not be able to create or widen its own roles,
+# Lives in bootstrap on purpose: CI must not be able to create or widen its own roles directly,
 # so these are applied by you, locally, like the state bucket.
+# Indirectly it still can: the apply role may give a job-radar-* role any policy and run a Lambda as that role.
+# Closing that needs a permissions boundary on the project roles.
 
 variable "github_repo" {
-  description = "owner/name of the repository allowed to use the roles, e.g. kostiantyn/job-radar"
+  # It must match the "sub" claim of GitHub's OIDC token exactly, or CI can no longer assume the roles. Repositories with
+  # immutable subjects have the ids in it: owner@<owner id>/name@<repository id>.
+  description = "Repository allowed to use the roles, as in the OIDC subject: owner/name or owner@id/name@id"
   type        = string
 }
 
@@ -22,8 +26,17 @@ variable "project_name" {
 locals {
   account_id = data.aws_caller_identity.current.account_id
   oidc_host  = "token.actions.githubusercontent.com"
-  # resources of infra/, including copies like job-radar-scratch
+  # resources of infra/, including copies like job-radar-scratch (except a copy's web bucket, see web_bucket_arn)
   arn_prefix = "${var.project_region}:${local.account_id}"
+
+  # The exact name from infra/web.tf, no wildcard: bucket ARNs carry no account id, so "job-radar-web-*" would
+  # also match buckets of other accounts, and "job-radar-*" the state bucket.
+  web_bucket_arn = "arn:aws:s3:::${var.project_name}-web-${local.account_id}"
+
+  # CloudFront is global and its ids are random: no region and no name prefix to limit by, so the apply role is
+  # limited by the Project tag instead (default_tags in infra/providers.tf)
+  distribution_arns = "arn:aws:cloudfront::${local.account_id}:distribution/*"
+  project_tag       = "job-radar"
 }
 
 # One per AWS account. If it already exists (e.g. from another project), import it instead.
@@ -84,7 +97,7 @@ data "aws_iam_policy_document" "trust_apply" {
 }
 
 # Role names deliberately do NOT start with "job-radar-": the apply role may manage
-# roles with that prefix and must not be able to edit itself.
+# roles with that prefix and must not be able to edit itself directly.
 resource "aws_iam_role" "github_plan" {
   name                 = "github-${var.project_name}-plan"
   assume_role_policy   = data.aws_iam_policy_document.trust_plan.json
@@ -117,6 +130,7 @@ data "aws_iam_policy_document" "plan" {
     sid = "DescribeProjectResources"
     actions = [
       "lambda:GetFunction*",
+      "lambda:GetPolicy", # aws_lambda_permission
       "lambda:ListVersionsByFunction",
       "lambda:ListTags",
       "lambda:GetEventSourceMapping",
@@ -126,6 +140,7 @@ data "aws_iam_policy_document" "plan" {
       "dynamodb:Describe*",
       "dynamodb:ListTagsOfResource",
       "logs:DescribeLogGroups",
+      "logs:DescribeSubscriptionFilters",
       "logs:ListTagsForResource",
       "logs:ListTagsLogGroup",
       "scheduler:GetSchedule",
@@ -142,8 +157,26 @@ data "aws_iam_policy_document" "plan" {
       "sns:ListTagsForResource",
       "cloudwatch:DescribeAlarms",
       "cloudwatch:ListTagsForResource",
+      "cloudfront:GetDistribution",
+      "cloudfront:GetOriginAccessControl",
+      "cloudfront:ListTagsForResource",
     ]
     resources = ["*"]
+  }
+
+  # the bucket's configuration, not its objects
+  statement {
+    sid = "DescribeWebBucket"
+    actions = [
+      "s3:ListBucket", # HeadBucket: without it the provider takes the bucket for missing and plans to create it
+      "s3:GetBucket*",
+      # bucket settings whose actions do not start with GetBucket
+      "s3:GetAccelerateConfiguration",
+      "s3:GetEncryptionConfiguration",
+      "s3:GetLifecycleConfiguration",
+      "s3:GetReplicationConfiguration",
+    ]
+    resources = [local.web_bucket_arn]
   }
 }
 
@@ -313,6 +346,82 @@ data "aws_iam_policy_document" "apply" {
       "cloudwatch:UntagResource",
     ]
     resources = ["arn:aws:cloudwatch:${local.arn_prefix}:alarm:${var.project_name}*"]
+  }
+
+  # the public page: Terraform manages the bucket, the deploy workflow syncs the site into it
+  statement {
+    sid       = "WebBucket"
+    actions   = ["s3:*"]
+    resources = [local.web_bucket_arn, "${local.web_bucket_arn}/*"]
+  }
+
+  # Create has no resource type (Resource "*"); the condition makes every new distribution carry the project's tag
+  statement {
+    sid       = "CreateDistribution"
+    actions   = ["cloudfront:CreateDistribution"]
+    resources = ["*"]
+
+    condition {
+      test     = "StringEquals"
+      variable = "aws:RequestTag/Project"
+      values   = [local.project_tag]
+    }
+  }
+
+  # creating a distribution with tags needs this too
+  statement {
+    sid       = "TagDistribution"
+    actions   = ["cloudfront:TagResource"]
+    resources = [local.distribution_arns]
+
+    condition {
+      test     = "StringEquals"
+      variable = "aws:RequestTag/Project"
+      values   = [local.project_tag]
+    }
+  }
+
+  statement {
+    sid       = "ReadDistributions"
+    actions   = ["cloudfront:GetDistribution", "cloudfront:ListTagsForResource"]
+    resources = [local.distribution_arns]
+  }
+
+  # Keeps CI off other projects' distributions by accident, not by force: TagDistribution could tag one first.
+  statement {
+    sid = "ManageDistribution"
+    actions = [
+      "cloudfront:UpdateDistribution",
+      "cloudfront:DeleteDistribution",
+      "cloudfront:TagResource", # a later tag change sends only the changed tags, without Project
+      "cloudfront:UntagResource",
+      "cloudfront:CreateInvalidation", # after the site sync
+      "cloudfront:GetInvalidation",
+    ]
+    resources = [local.distribution_arns]
+
+    condition {
+      test     = "StringEquals"
+      variable = "aws:ResourceTag/Project"
+      values   = [local.project_tag]
+    }
+  }
+
+  statement {
+    sid       = "CreateOriginAccessControl"
+    actions   = ["cloudfront:CreateOriginAccessControl"] # no resource type
+    resources = ["*"]
+  }
+
+  # random ids and no tags: cannot be limited to the project
+  statement {
+    sid = "OriginAccessControls"
+    actions = [
+      "cloudfront:GetOriginAccessControl",
+      "cloudfront:UpdateOriginAccessControl",
+      "cloudfront:DeleteOriginAccessControl",
+    ]
+    resources = ["arn:aws:cloudfront::${local.account_id}:origin-access-control/*"]
   }
 
   statement {

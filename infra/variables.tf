@@ -60,6 +60,18 @@ variable "processor_timeout" {
   }
 }
 
+variable "dashboard_memory_size" {
+  description = "MB."
+  type        = number
+  default     = 256
+}
+
+variable "dashboard_timeout" {
+  description = "Seconds. A rebuild takes about one; the rest is room for retries of DynamoDB and S3 calls."
+  type        = number
+  default     = 60
+}
+
 variable "max_receive_count" {
   description = "Deliveries of one message before it moves to the DLQ."
   type        = number
@@ -72,7 +84,7 @@ variable "log_retention_days" {
 }
 
 variable "reserved_concurrency" {
-  description = "Crawler only. 1 = runs never overlap. -1 = no limit (new accounts with a low quota cannot reserve)."
+  description = "Crawler and dashboard, each. 1 = runs never overlap. -1 = no limit (new accounts with a low quota cannot reserve)."
   type        = number
   default     = -1
 }

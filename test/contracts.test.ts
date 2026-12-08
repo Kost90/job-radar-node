@@ -1,7 +1,7 @@
 import { readdirSync, readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import * as z from 'zod/mini';
-import { JobMatchedV1Schema, ProcessorResponseSchema, parseJobMatched } from '../src/contracts.ts';
+import { DashboardV1Schema, JobMatchedV1Schema, ProcessorResponseSchema, parseJobMatched } from '../src/contracts.ts';
 
 // The JSON Schemas and fixtures in /contracts are shared with the Go crawler, whose tests read the same files.
 const dir = new URL('../contracts/', import.meta.url);
@@ -19,6 +19,7 @@ const fixtures = (contract: string) =>
 describe.each([
   ['job-matched.v1', JobMatchedV1Schema],
   ['processor-response.v1', ProcessorResponseSchema],
+  ['dashboard.v1', DashboardV1Schema],
 ] as const)('%s', (contract, schema) => {
   const cases = fixtures(contract);
 
@@ -63,25 +64,91 @@ describe('parseJobMatched', () => {
   });
 });
 
-/**
- * What both schemas must agree on: types, required keys, enums and constants, numeric and length limits,
- * and additionalProperties, recursively. Descriptions, $id and the exact regex/format spelling are left out:
- * Zod writes its own date-time pattern.
- */
-const KEYS = ['type', 'required', 'enum', 'const', 'minimum', 'maximum', 'minLength', 'maxLength', 'maxItems'] as const;
+// A validator may treat "format" as an annotation only, so dashboard.v1's timestamp pattern must hold on its
+// own. Calendar validity (02-30) is the one thing left to format: a regex cannot know month lengths.
+describe('dashboard.v1 timestamp pattern', () => {
+  const defs = (read('dashboard.v1.schema.json') as { $defs: { timestamp: { pattern: string } } }).$defs;
+  const pattern = new RegExp(defs.timestamp.pattern, 'u');
+  const zod = DashboardV1Schema.shape.generatedAt;
+
+  it.each([
+    '2026-12-03T07:02:10Z',
+    '2026-12-03T07:02:10.123Z',
+    '2026-12-03T23:59:59.123456789+01:00',
+    '2026-12-03T00:00:00-00:00',
+    '2026-12-03T07:02:10+23:59',
+    '2026-12-03t07:02:10z',
+    '2026-12-03T23:59:60Z',
+    '2026-12-03T24:00:00Z',
+    '2026-12-03T07:60:00Z',
+    '2026-12-03T07:02:10+24:00',
+    '2026-12-03T07:02:10+01:60',
+    '2026-12-03T07:02:10+0100',
+    '2026-12-03T07:02Z',
+    '2026-12-03T07:02:10.Z',
+    '2026-12-03T07:02:10',
+    '2026-13-03T07:02:10Z',
+    '2026-12-32T07:02:10Z',
+    '2026-12-00T07:02:10Z',
+    '2026-12-03T07:02:10Z\n',
+  ])('%j: the pattern alone agrees with Zod', (ts) => {
+    expect(pattern.test(ts)).toBe(zod.safeParse(ts).success);
+  });
+});
 
 /**
- * Limits Zod enforces with a refine, which toJSONSchema cannot show. Each one needs fixtures that pin it:
- * job.description counts code points (job-matched.v1.{valid,invalid}-astral-description.json).
+ * What both schemas must agree on: types, required keys, enums and constants, formats, numeric and length
+ * limits, and additionalProperties, recursively. Descriptions, $id and `pattern` are left out: Zod spells
+ * regexes its own way (`^https?:\/\/`). Fixtures pin each pattern instead.
+ *
+ * Zod counts maxLength in UTF-16 units, JSON Schema in code points: src/contracts.ts limits text with
+ * `text()`, which counts code points and prints its maxLength for this comparison.
  */
-const REFINED = new Set(['job.description.maxLength']);
+const KEYS = [
+  'type',
+  'required',
+  'enum',
+  'const',
+  'format',
+  'minimum',
+  'maximum',
+  'minLength',
+  'maxLength',
+  'maxItems',
+] as const;
 
-function shape(schema: unknown, path = ''): unknown {
+/** Keywords that constrain nothing, so they may sit next to $ref or a union. */
+const ANNOTATIONS = new Set(['description', 'title', '$comment']);
+
+/**
+ * Every keyword shape() reads or skips on purpose. Anything else (uniqueItems, minItems, multipleOf,
+ * exclusiveMinimum, allOf, …) would be dropped unseen, so it fails the test until it is compared.
+ */
+const KNOWN = new Set<string>([...KEYS, ...ANNOTATIONS, 'properties', 'items', 'pattern', '$schema', '$id', '$defs']);
+
+type Node = Record<string, unknown>;
+
+function shape(schema: unknown, path = '', root: Node = schema as Node): unknown {
   if (typeof schema !== 'object' || schema === null) return schema;
-  const s = schema as Record<string, unknown>;
-  const out: Record<string, unknown> = {};
+  const s = resolve(schema as Node, root, path);
+
+  // a nullable field: one sorted list of alternatives, however each side spells it
+  const alternatives = variants(s, root, path);
+  if (alternatives.length > 1 || alternatives[0] !== s) {
+    const shaped = alternatives.flatMap((a) => {
+      const r = shape(a, path, root) as Node;
+      return (r.anyOf as unknown[] | undefined) ?? [r];
+    });
+    return { anyOf: shaped.sort((a, b) => JSON.stringify(a).localeCompare(JSON.stringify(b))) };
+  }
+
+  // additionalProperties is compared only as false; a schema or true there would be dropped
+  const unknown = Object.keys(s).filter((k) => !KNOWN.has(k) && !(k === 'additionalProperties' && s[k] === false));
+  if (unknown.length) throw new Error(`${path || '(root)'}: ${unknown.join(', ')} is not compared`);
+
+  const out: Node = {};
   for (const k of KEYS) {
-    if (s[k] === undefined || REFINED.has(`${path}.${k}`.slice(1))) continue;
+    if (s[k] === undefined) continue;
     out[k] = k === 'required' ? [...(s[k] as string[])].sort() : s[k];
   }
   // Zod writes "type": "string" next to a string const; the JSON Schema leaves it implied
@@ -91,9 +158,49 @@ function shape(schema: unknown, path = ''): unknown {
     out.properties = Object.fromEntries(
       Object.entries(s.properties as Record<string, unknown>)
         .sort(([a], [b]) => a.localeCompare(b))
-        .map(([k, v]) => [k, shape(v, `${path}.${k}`)]),
+        .map(([k, v]) => [k, shape(v, `${path}.${k}`, root)]),
     );
   }
-  if (s.items) out.items = shape(s.items, `${path}[]`);
+  if (s.items) out.items = shape(s.items, `${path}[]`, root);
   return out;
+}
+
+/** Throws on keywords next to `$ref` or a union: shape() would drop them, and with them any drift. */
+function onlyAnnotations(s: Node, keywords: string[], path: string) {
+  const extra = Object.keys(s).filter((k) => !keywords.includes(k) && !ANNOTATIONS.has(k));
+  if (extra.length) {
+    throw new Error(`${path || '(root)'}: ${extra.join(', ')} next to ${keywords.join('/')} is not compared`);
+  }
+}
+
+/** The JSON Schema names shared shapes in $defs; Zod writes them inline. */
+function resolve(s: Node, root: Node, path: string): Node {
+  if (typeof s.$ref !== 'string') return s;
+  onlyAnnotations(s, ['$ref'], path);
+  const name = s.$ref.replace(/^#\/\$defs\//, '');
+  const def = (root.$defs as Record<string, Node> | undefined)?.[name];
+  if (!def) throw new Error(`unresolved $ref ${s.$ref}`);
+  return resolve(def, root, path);
+}
+
+/**
+ * The alternatives a schema allows. `oneOf`/`anyOf`, `"type": ["number", "null"]` and an enum containing
+ * null all mean the same thing when the branches cannot overlap, and Zod writes each of them for some
+ * nullable. So a union must give each branch a different type. A null branch carries no other keywords:
+ * a minimum next to "null" constrains nothing.
+ */
+function variants(s: Node, root: Node, path: string): Node[] {
+  const union = (s.anyOf ?? s.oneOf) as Node[] | undefined;
+  if (union) {
+    onlyAnnotations(s, ['anyOf', 'oneOf'], path);
+    const types = union.map((u) => resolve(u, root, path).type).filter((t) => t !== undefined);
+    const kinds = types.flat().map((t) => (t === 'integer' ? 'number' : t));
+    if (new Set(kinds).size !== kinds.length) throw new Error(`${path}: union branches may overlap`);
+    return union;
+  }
+  if (Array.isArray(s.type)) return s.type.map((t) => (t === 'null' ? { type: 'null' } : { ...s, type: t }));
+  if (Array.isArray(s.enum) && s.enum.includes(null)) {
+    return [{ ...s, enum: s.enum.filter((v) => v !== null) }, { type: 'null' }];
+  }
+  return [s];
 }

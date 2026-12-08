@@ -1,5 +1,6 @@
 import type { LlmBudget } from './budget.ts';
 import { type JobMatchedV1, parseJobMatched, type SqsRecord } from './contracts.ts';
+import type { DashboardJobs } from './dashboard/jobs.ts';
 import { addUsage, type Usage } from './llm.ts';
 import { formatSummary, type Notifier } from './notify.ts';
 import type { AiScorer } from './scoring.ts';
@@ -14,6 +15,8 @@ export interface ProcessDeps {
   budget?: LlmBudget;
   notifier?: Notifier;
   sheetUrl?: string;
+  /** saves written jobs for the public dashboard (docs/dashboard.md); a failure is only a warning */
+  dashboard?: DashboardJobs;
 }
 
 export interface BatchSummary {
@@ -29,6 +32,17 @@ export interface BatchSummary {
   warnings: string[];
   /** crawler invocations the valid messages came from: follows one day through both log groups */
   runIds: string[];
+  /**
+   * `written` and `aiScored` per crawler run, one entry per run in `runIds`: a batch can hold messages of several runs
+   * (a manual run, a DLQ redrive). A failed batch keeps its AI-scored counts and writes none.
+   */
+  byRun: RunCounts[];
+}
+
+export interface RunCounts {
+  runId: string;
+  written: number;
+  aiScored: number;
 }
 
 export interface BatchResult {
@@ -57,7 +71,7 @@ export class BatchError extends Error {
 const toScored = (m: JobMatchedV1): ScoredJob => ({ job: m.job, score: m.match.score, reasons: m.match.reasons });
 
 /**
- * One SQS batch: claim → AI score → sheet → confirm → Telegram.
+ * One SQS batch: claim → AI score → sheet → confirm → Telegram → dashboard.
  *
  * A message that breaks the contract is a batch item failure: it is retried, then lands in the DLQ.
  * A DynamoDB or sheet failure throws a BatchError, so the whole batch is retried and the error alarm fires;
@@ -70,6 +84,8 @@ export async function processBatch(deps: ProcessDeps, records: SqsRecord[]): Pro
 
   // 1. parse; SQS delivers at least once, so the same job can come twice in one batch
   const byKey = new Map<string, ScoredJob>();
+  /** the run of the message a job was kept from (the first one, when two runs sent the same job) */
+  const runOf = new Map<string, string>();
   const runIds = new Set<string>();
   let duplicates = 0;
   for (const r of records) {
@@ -82,7 +98,10 @@ export async function processBatch(deps: ProcessDeps, records: SqsRecord[]): Pro
     runIds.add(parsed.message.runId);
     const key = jobKey(parsed.message.job);
     if (byKey.has(key)) duplicates++;
-    else byKey.set(key, toScored(parsed.message));
+    else {
+      byKey.set(key, toScored(parsed.message));
+      runOf.set(key, parsed.message.runId);
+    }
   }
   // the LLM budget goes to the most promising jobs (sort is stable: equal scores keep queue order)
   const candidates = [...byKey.values()].sort((a, b) => b.score - a.score);
@@ -97,6 +116,14 @@ export async function processBatch(deps: ProcessDeps, records: SqsRecord[]): Pro
     usage,
     warnings,
     runIds: [...runIds],
+    byRun: [...runIds].map((runId) => ({ runId, written: 0, aiScored: 0 })),
+  };
+  const countByRun = (jobs: ScoredJob[], field: 'written' | 'aiScored') => {
+    for (const entry of summary.byRun) entry[field] = 0;
+    for (const j of jobs) {
+      const entry = summary.byRun.find((e) => e.runId === runOf.get(jobKey(j.job)));
+      if (entry) entry[field]++;
+    }
   };
   if (candidates.length === 0) return { summary, written: [], batchItemFailures };
 
@@ -140,6 +167,10 @@ export async function processBatch(deps: ProcessDeps, records: SqsRecord[]): Pro
     }
   }
   summary.usage = usage;
+  countByRun(
+    fresh.filter((j) => j.ai),
+    'aiScored',
+  );
 
   // 4. the sheet is the source of truth: if this fails, the batch fails and the claims are released
   try {
@@ -158,6 +189,7 @@ export async function processBatch(deps: ProcessDeps, records: SqsRecord[]): Pro
     throw new BatchError(`sheet append failed: ${message(err)}`, err, summary);
   }
   summary.written = fresh.length;
+  countByRun(fresh, 'written');
 
   // 5. done: from now on a repeat of these jobs is a duplicate, even after the stale window
   try {
@@ -173,6 +205,16 @@ export async function processBatch(deps: ProcessDeps, records: SqsRecord[]): Pro
       summary.notified = true;
     } catch (err) {
       warnings.push(`telegram failed: ${message(err)}`);
+    }
+  }
+
+  // 7. dashboard: last, so a slow write never costs the notification; still before the handler logs
+  // "batch finished", the line that triggers the dashboard rebuild
+  if (deps.dashboard) {
+    try {
+      await deps.dashboard.record(fresh);
+    } catch (err) {
+      warnings.push(`dashboard write failed: ${message(err)}`);
     }
   }
 
