@@ -1,0 +1,195 @@
+@import "tailwindcss";
+@import "tw-animate-css";
+@import "shadcn/tailwind.css";
+
+@custom-variant dark (&:is(.dark *));
+
+/*
+ * Colours: values live in :root, @theme inline only maps them to classes (bg-chart-sky, text-success-fg, ...).
+ * Radii, shadows and easings: values live in @theme static below, which gives both the class and the CSS variable.
+ */
+@theme inline {
+  /* fonts: the variables come from next/font in layout.tsx */
+  --font-sans: var(--font-geist-sans);
+  --font-mono: var(--font-geist-mono);
+  --font-heading: var(--font-geist-sans);
+
+  /* surfaces */
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-card: var(--card);
+  --color-card-foreground: var(--card-foreground);
+  --color-popover: var(--popover);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-accent: var(--accent);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-border: var(--border);
+  --color-input: var(--input);
+  --color-ring: var(--ring);
+
+  /* brand */
+  --color-primary: var(--primary);
+  --color-primary-hover: var(--primary-hover);
+  --color-primary-active: var(--primary-active);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-primary-tint: var(--primary-tint);
+  --color-primary-tint-foreground: var(--primary-tint-foreground);
+  --color-row-hover: var(--row-hover);
+  --color-row-selected: var(--row-selected);
+
+  /* secondary */
+  --color-secondary: var(--secondary);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-table-head: var(--table-head);
+  --color-skill-track: var(--skill-track);
+
+  /* data / chart palette */
+  --color-chart-sky: var(--chart-sky);
+  --color-chart-purple: var(--chart-purple);
+  --color-chart-lilac: var(--chart-lilac);
+  --color-chart-green: var(--chart-green);
+  --color-chart-orange: var(--chart-orange);
+  --color-chart-pink: var(--chart-pink);
+  --color-chart-yellow: var(--chart-yellow);
+
+  /* tints for icon tiles */
+  --color-tint-sky: var(--tint-sky);
+  --color-tint-lilac: var(--tint-lilac);
+
+  /* semantic pairs (bg / fg) */
+  --color-success-bg: var(--success-bg);
+  --color-success-fg: var(--success-fg);
+  --color-warning-bg: var(--warning-bg);
+  --color-warning-fg: var(--warning-fg);
+  --color-danger-bg: var(--danger-bg);
+  --color-danger-fg: var(--danger-fg);
+  --color-neutral-bg: var(--neutral-bg);
+  --color-neutral-fg: var(--neutral-fg);
+
+  /* shadcn's error colour (button and badge variant "destructive", invalid inputs) */
+  --color-destructive: var(--danger-fg);
+
+  /* shadcn's radius scale, derived from --radius (8px) in :root */
+  --radius-sm: calc(var(--radius) * 0.6);
+  --radius-md: calc(var(--radius) * 0.8);
+  --radius-lg: var(--radius);
+  --radius-xl: calc(var(--radius) * 1.4);
+  --radius-2xl: calc(var(--radius) * 1.8);
+  --radius-3xl: calc(var(--radius) * 2.2);
+  --radius-4xl: calc(var(--radius) * 2.6);
+}
+
+/* static: Tailwind writes every variable to :root even when no class uses it, so var(--ease-spring) always works */
+@theme static {
+  /* radius: rounded-xs, rounded-card, ... */
+  --radius-xs: 6px; /* badges, chips, skill bars */
+  --radius-seg-item: 7px; /* segmented item */
+  --radius-tile: 9px; /* 36px icon tiles */
+  --radius-seg: 10px; /* segmented track, logo tile */
+  --radius-card: 14px; /* cards */
+  --radius-pill: 999px; /* status pills, progress bars */
+
+  /* shadow: shadow-card, shadow-primary, ... */
+  --shadow-card: 0 1px 2px rgba(24, 27, 52, 0.05);
+  --shadow-seg-active: 0 1px 2px rgba(24, 27, 52, 0.14);
+  --shadow-popover: 0 12px 32px -12px rgba(24, 27, 52, 0.3);
+  --shadow-primary: 0 1px 2px rgba(24, 27, 52, 0.1), 0 6px 14px -6px rgba(97, 97, 255, 0.7);
+  --shadow-logo: 0 6px 16px -6px rgba(97, 97, 255, 0.6);
+
+  /* motion: ease-spring, ease-out (replaces Tailwind's default ease-out) */
+  --ease-spring: cubic-bezier(0.34, 1.56, 0.64, 1);
+  --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+:root {
+  /* surfaces */
+  --background: #f6f7fb; /* page */
+  --foreground: #181b34; /* primary text */
+  --card: #ffffff;
+  --card-foreground: #181b34;
+  --popover: #ffffff;
+  --popover-foreground: #181b34;
+  --muted: #f0f1f6; /* progress tracks, empty fills */
+  --muted-foreground: #676879; /* secondary text, axis labels */
+  --accent: #f3f4f9; /* hover on outline/ghost buttons */
+  --accent-foreground: #181b34;
+  --border: #e6e9ef;
+  --input: #e6e9ef;
+  --ring: #6161ff;
+
+  /* brand */
+  --primary: #6161ff;
+  --primary-hover: #5050ee;
+  --primary-active: #4343cc;
+  --primary-foreground: #ffffff;
+  --primary-tint: #ededff; /* chip / icon-tile background */
+  --primary-tint-foreground: #3d3db8;
+  --row-hover: #f7f7fd;
+  --row-selected: #f7f7ff;
+
+  /* secondary (segmented track, table header) */
+  --secondary: #e9ebf3;
+  --secondary-foreground: #181b34;
+  --table-head: #fafafc;
+  --skill-track: #f3f4f8;
+
+  /* data / chart palette */
+  --chart-sky: #00a9ff; /* fetched, crawler */
+  --chart-purple: #6161ff; /* matched, input tokens */
+  --chart-lilac: #a25ddc; /* enqueued, processor */
+  --chart-green: #00ca72; /* written, success */
+  --chart-orange: #fdab3d; /* AI scored, warning */
+  --chart-pink: #fb275d; /* failed boards, output tokens, danger */
+  --chart-yellow: #ffcb00; /* reserve, never used for text */
+
+  /* tints for icon tiles */
+  --tint-sky: #e0f4ff;
+  --tint-lilac: #f3e8fb;
+
+  /* semantic pairs (bg / fg) — always use together */
+  --success-bg: #e3faef;
+  --success-fg: #00804a;
+  --warning-bg: #fff1de;
+  --warning-fg: #9a5800;
+  --danger-bg: #ffe8ee;
+  --danger-fg: #c4123f;
+  --neutral-bg: #f1f2f6;
+  --neutral-fg: #676879;
+
+  /* shadcn's base radius (buttons, inputs); the other radii, shadows and easings are in @theme static */
+  --radius: 0.5rem; /* 8px */
+}
+
+@layer base {
+  * {
+    @apply border-border outline-ring/50;
+  }
+  body {
+    @apply bg-background text-foreground;
+  }
+  html {
+    @apply font-sans;
+  }
+}
+
+/* live dot of the success status pill */
+.live-dot {
+  animation: live-pulse 2s infinite;
+}
+
+@keyframes live-pulse {
+  from {
+    box-shadow: 0 0 0 0 rgba(0, 202, 114, 0.55);
+  }
+  to {
+    box-shadow: 0 0 0 7px transparent;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .live-dot {
+    animation: none;
+  }
+}

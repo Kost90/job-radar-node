@@ -82,6 +82,17 @@ resource "aws_cloudfront_distribution" "web" {
     response_headers_policy_id = local.cloudfront_security_headers
   }
 
+  # S3 behind OAC answers 403 for a missing key (no s3:ListBucket for CloudFront): both become the site's 404 page
+  dynamic "custom_error_response" {
+    for_each = [403, 404]
+    content {
+      error_code            = custom_error_response.value
+      response_code         = 404
+      response_page_path    = "/404.html"
+      error_caching_min_ttl = 60
+    }
+  }
+
   restrictions {
     geo_restriction {
       restriction_type = "none"

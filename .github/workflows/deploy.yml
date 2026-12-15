@@ -130,6 +130,14 @@ jobs:
       - run: npm run build && npm run build:crawler
         working-directory: .
 
+      # the site: its own lockfile, built before any cloud credentials exist in the job
+      - run: npm ci
+        working-directory: web
+      - run: npm run typecheck && npm run lint && npm test
+        working-directory: web
+      - run: npm run build && test -f out/index.html && test -f out/404.html
+        working-directory: web
+
       - uses: hashicorp/setup-terraform@v4
         with:
           terraform_version: 1.17.0
@@ -145,10 +153,31 @@ jobs:
       - run: terraform apply tfplan
         id: apply
 
+      # data/ belongs to the dashboard function: never uploaded or deleted from here (web/out/data holds only samples).
+      # New hashed assets go first. Old ones are deleted only after the invalidation has finished: until then an edge
+      # may still serve the old HTML that points at them.
+      # HTML and the RSC .txt files: browsers revalidate, the edge keeps them until the invalidation below
+      - name: Deploy site
+        if: steps.apply.outcome == 'success'
+        env:
+          IMMUTABLE: public, max-age=31536000, immutable
+          REVALIDATE: public, max-age=0, s-maxage=86400, must-revalidate
+        run: |
+          bucket="$(terraform output -raw web_bucket)"
+          distribution="$(terraform output -raw web_distribution_id)"
+          aws s3 sync ../web/out/_next/static "s3://$bucket/_next/static" --no-progress --cache-control "$IMMUTABLE"
+          aws s3 sync ../web/out "s3://$bucket" --no-progress --delete \
+            --exclude "data/*" --exclude "_next/static/*" --cache-control "$REVALIDATE"
+          id="$(aws cloudfront create-invalidation --distribution-id "$distribution" --paths '/*' \
+            --query Invalidation.Id --output text)"
+          aws cloudfront wait invalidation-completed --distribution-id "$distribution" --id "$id"
+          aws s3 sync ../web/out/_next/static "s3://$bucket/_next/static" --no-progress --delete --cache-control "$IMMUTABLE"
+
       # dashboard: {} rebuilds data/dashboard.json from the table (the first one creates it). Runs first: the log lines
       # of the other two smoke tests start rebuilds of their own. Safe to repeat, so the CLI may retry.
       # The other two run even if it fails: a broken dashboard must not hide a broken pipeline
       - name: Smoke test dashboard
+        if: ${{ !cancelled() && steps.apply.outcome == 'success' }} # also after a failed site deploy
         run: |
           aws lambda invoke \
             --cli-read-timeout 90 \
@@ -190,3 +219,17 @@ jobs:
             out.json | tee invoke.json
           if grep -q FunctionError invoke.json; then cat out.json; exit 1; fi
           jq -e '.batchItemFailures == []' out.json
+
+      # the page, the data the dashboard smoke test wrote, the 404 page, and no way around CloudFront
+      - name: Smoke test site
+        if: ${{ !cancelled() && steps.apply.outcome == 'success' }}
+        run: |
+          url="$(terraform output -raw web_url)"
+          bucket="$(terraform output -raw web_bucket)"
+          status() { curl -sS -o /dev/null -w '%{http_code}' --max-time 15 "$1"; }
+          # no grep -q: it exits at the first match, and with pipefail curl's EPIPE on the rest would fail the step
+          curl -fsS --max-time 15 "$url/" | grep '<html' > /dev/null
+          curl -fsS --max-time 15 "$url/data/dashboard.json" | jq -e '.version == 1' > /dev/null
+          test "$(status "$url/no-such-page")" = 404
+          test "$(status "https://$bucket.s3.$AWS_REGION.amazonaws.com/index.html")" = 403
+          echo "site ok: $url"

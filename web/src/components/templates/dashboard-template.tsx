@@ -1,0 +1,58 @@
+"use client";
+import { useEffect, useMemo, useState } from "react";
+import { ErrorState } from "@/components/molecules/error-state";
+import { DashboardSkeleton } from "@/components/organisms/dashboard-skeleton";
+import { Header } from "@/components/organisms/header";
+import { LastRunStrip } from "@/components/organisms/last-run-strip";
+import { useDashboard } from "@/hooks/use-dashboard";
+import { useRange } from "@/hooks/use-range";
+import { useSound } from "@/hooks/use-sound";
+import type { DashboardError } from "@/lib/errors";
+import { selectRange } from "@/lib/range";
+
+export function DashboardTemplate() {
+  const [range, setRange] = useRange();
+  const { muted, toggleMute, soundProps } = useSound();
+  const [replayKey, setReplayKey] = useState(0);
+
+  const { data, error, isLoading, refetch } = useDashboard();
+  // the range-dependent data (daily, sums, previous period, recent jobs); totals, lastRun, lambdas, skills come from `data`
+  const view = useMemo(() => (data ? selectRange(data, range) : null), [data, range]);
+
+  // refetch() clears `error`; keep showing the last one while retrying so the focused "Try again" button stays mounted
+  const [failure, setFailure] = useState<DashboardError | null>(null);
+  useEffect(() => {
+    if (data) setFailure(null);
+    else if (error) setFailure(error);
+  }, [data, error]);
+
+  return (
+    <div className="min-h-screen bg-background text-foreground">
+      <div className="mx-auto flex max-w-340 flex-col gap-4 px-4 pt-5 pb-10 sm:px-[clamp(16px,4vw,40px)] sm:pt-7 sm:pb-16">
+        <Header
+          range={range}
+          onRangeChange={setRange}
+          muted={muted}
+          onToggleMute={toggleMute}
+          onReplay={() => setReplayKey((k) => k + 1)}
+          soundProps={soundProps}
+        />
+        {/* keyed by replayKey and range: Replay and a range change restart the sections' animations (DESIGN.md 3.2)
+            but keep focus in the header */}
+        <div key={`${replayKey}-${range}`} className="flex flex-col gap-4">
+          {data && view ? (
+            <>
+              <LastRunStrip lastRun={data.lastRun} />
+              {/* TODO(owner): sections go here, fed by `view`: KPI grid (view.counts, view.previous), activity chart
+                  (view.days), AI spend (view.usage, view.days), recent jobs (view.recentJobs) */}
+            </>
+          ) : failure ? (
+            <ErrorState error={failure} onRetry={refetch} retrying={isLoading} />
+          ) : (
+            <DashboardSkeleton />
+          )}
+        </div>
+      </div>
+    </div>
+  );
+}
