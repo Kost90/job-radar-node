@@ -1,0 +1,1440 @@
+{
+  "contract": "dashboard",
+  "version": 1,
+  "generatedAt": "2026-12-07T07:02:10.000Z",
+  "totals": {
+    "fetched": 239138,
+    "matched": 752,
+    "enqueued": 752,
+    "written": 196,
+    "aiScored": 188,
+    "failedBoards": 56
+  },
+  "lastRun": {
+    "runId": "sample-run-2026-12-07",
+    "finishedAt": "2026-12-07T07:00:39.084Z",
+    "status": "success",
+    "counts": {
+      "fetched": 3970,
+      "matched": 15,
+      "enqueued": 15,
+      "written": 5,
+      "aiScored": 4,
+      "failedBoards": 2
+    }
+  },
+  "lambdas": {
+    "crawler": {
+      "invocations": 6,
+      "failed": 0,
+      "coldStartSec": {
+        "last": 0.121,
+        "min": 0.099,
+        "max": 0.125,
+        "avg": 0.113
+      },
+      "durationSec": {
+        "last": 39.084,
+        "min": 39.084,
+        "max": 50.871,
+        "avg": 43.277
+      }
+    },
+    "processor": {
+      "invocations": 7,
+      "failed": 1,
+      "coldStartSec": {
+        "last": 1.129,
+        "min": 0.809,
+        "max": 1.144,
+        "avg": 1.004
+      },
+      "durationSec": {
+        "last": 7.136,
+        "min": 5.018,
+        "max": 9.706,
+        "avg": 7.341
+      }
+    }
+  },
+  "ai": {
+    "lastRun": {
+      "inputTokens": 9344,
+      "outputTokens": 720,
+      "costUsd": 0.00129
+    },
+    "total": {
+      "inputTokens": 465156,
+      "outputTokens": 34556,
+      "costUsd": 0.063805
+    }
+  },
+  "recentJobs": [
+    {
+      "date": "2026-12-07",
+      "source": "ashby",
+      "company": "inkwell",
+      "title": "API Engineer",
+      "location": "London, United Kingdom",
+      "url": "https://example.com/jobs/61",
+      "keywordScore": 100,
+      "aiScore": null,
+      "recommendation": null,
+      "advice": null,
+      "skills": ["nestjs", "typescript", "terraform", "lambda", "react", "postgresql"]
+    },
+    {
+      "date": "2026-12-07",
+      "source": "ashby",
+      "company": "driftwood",
+      "title": "Senior Software Engineer",
+      "location": "Remote UK",
+      "url": "https://example.com/jobs/62",
+      "keywordScore": 90,
+      "aiScore": 69,
+      "recommendation": "tailor_resume",
+      "advice": "Move the AWS and TypeScript experience to the top.",
+      "skills": ["typescript", "nestjs", "docker", "graphql", "aws"]
+    },
+    {
+      "date": "2026-12-07",
+      "source": "greenhouse",
+      "company": "driftwood",
+      "title": "Node.js Developer",
+      "location": "Remote UK",
+      "url": "https://example.com/jobs/63",
+      "keywordScore": 100,
+      "aiScore": 71,
+      "recommendation": "tailor_resume",
+      "advice": "Move the AWS and TypeScript experience to the top.",
+      "skills": ["redis", "typescript", "rest api", "lambda", "postgresql", "aws"]
+    },
+    {
+      "date": "2026-12-07",
+      "source": "ashby",
+      "company": "harbour-maps",
+      "title": "Backend Engineer",
+      "location": "London",
+      "url": "https://example.com/jobs/64",
+      "keywordScore": 80,
+      "aiScore": 70,
+      "recommendation": "tailor_resume",
+      "advice": "Put database work first: the team cares most about schema design and query tuning.",
+      "skills": ["docker", "postgresql", "terraform", "nestjs"]
+    },
+    {
+      "date": "2026-12-07",
+      "source": "greenhouse",
+      "company": "foxglove",
+      "title": "Backend Engineer",
+      "location": "London, United Kingdom",
+      "url": "https://example.com/jobs/65",
+      "keywordScore": 70,
+      "aiScore": 72,
+      "recommendation": "tailor_resume",
+      "advice": "Move the AWS and TypeScript experience to the top.",
+      "skills": ["graphql", "terraform", "postgresql"]
+    },
+    {
+      "date": "2026-12-06",
+      "source": "greenhouse",
+      "company": "acme-cloud",
+      "title": "Senior Full Stack Software Engineer (TypeScript, Node.js, React), Customer Onboarding and Identity Platform, 12-Month Fixed-Term Contract",
+      "location": "Edinburgh",
+      "url": "https://example.com/jobs/59",
+      "keywordScore": 80,
+      "aiScore": 67,
+      "recommendation": "tailor_resume",
+      "advice": "Put database work first: the team cares most about schema design and query tuning.",
+      "skills": ["node.js", "aws", "redis", "rest api"]
+    },
+    {
+      "date": "2026-12-06",
+      "source": "ashby",
+      "company": "foxglove",
+      "title": "Full Stack Engineer",
+      "location": "Cambridge, UK",
+      "url": "https://example.com/jobs/60",
+      "keywordScore": 70,
+      "aiScore": 63,
+      "recommendation": "tailor_resume",
+      "advice": "Move the AWS and TypeScript experience to the top.",
+      "skills": ["postgresql", "javascript", "aws"]
+    },
+    {
+      "date": "2026-12-05",
+      "source": "greenhouse",
+      "company": "bluefin-pay",
+      "title": "API Engineer",
+      "location": "Cambridge, UK",
+      "url": "https://example.com/jobs/51",
+      "keywordScore": 100,
+      "aiScore": null,
+      "recommendation": null,
+      "advice": null,
+      "skills": ["sql", "javascript", "aws", "node.js", "rest api", "postgresql"]
+    },
+    {
+      "date": "2026-12-05",
+      "source": "workable",
+      "company": "cobalt-health",
+      "title": "Full Stack Engineer",
+      "location": "Remote UK",
+      "url": "https://example.com/jobs/52",
+      "keywordScore": 80,
+      "aiScore": null,
+      "recommendation": null,
+      "advice": null,
+      "skills": ["postgresql", "typescript", "rest api", "react"]
+    },
+    {
+      "date": "2026-12-05",
+      "source": "greenhouse",
+      "company": "evergreen-ai",
+      "title": "Senior Backend Engineer",
+      "location": "Bristol",
+      "url": "https://example.com/jobs/53",
+      "keywordScore": 80,
+      "aiScore": 75,
+      "recommendation": "apply_as_is",
+      "advice": "The stack and level match well. Apply as is and link to a public project.",
+      "skills": ["typescript", "sql", "docker", "terraform"]
+    },
+    {
+      "date": "2026-12-05",
+      "source": "greenhouse",
+      "company": "inkwell",
+      "title": "Full Stack Engineer",
+      "location": "",
+      "url": "https://example.com/jobs/54",
+      "keywordScore": 90,
+      "aiScore": 52,
+      "recommendation": "skip",
+      "advice": "The role is mostly frontend with a framework that is not on the resume.",
+      "skills": ["typescript", "next.js", "redis", "aws", "rest api"]
+    },
+    {
+      "date": "2026-12-05",
+      "source": "ashby",
+      "company": "northwind-labs",
+      "title": "Platform Engineer",
+      "location": "Remote UK",
+      "url": "https://example.com/jobs/55",
+      "keywordScore": 70,
+      "aiScore": 57,
+      "recommendation": "tailor_resume",
+      "advice": "Put database work first: the team cares most about schema design and query tuning.",
+      "skills": ["nestjs", "typescript", "node.js"]
+    },
+    {
+      "date": "2026-12-05",
+      "source": "greenhouse",
+      "company": "harbour-maps",
+      "title": "API Engineer",
+      "location": "London, United Kingdom",
+      "url": "https://example.com/jobs/56",
+      "keywordScore": 90,
+      "aiScore": 73,
+      "recommendation": "tailor_resume",
+      "advice": "Move the AWS and TypeScript experience to the top.",
+      "skills": ["typescript", "aws", "nestjs", "node.js", "postgresql"]
+    },
+    {
+      "date": "2026-12-05",
+      "source": "greenhouse",
+      "company": "acme-cloud",
+      "title": "Software Engineer, Platform",
+      "location": "London, United Kingdom",
+      "url": "https://example.com/jobs/57",
+      "keywordScore": 90,
+      "aiScore": 79,
+      "recommendation": "apply_as_is",
+      "advice": "The stack and level match well. Apply as is and link to a public project.",
+      "skills": ["graphql", "rest api", "typescript", "redis", "aws"]
+    },
+    {
+      "date": "2026-12-05",
+      "source": "greenhouse",
+      "company": "inkwell",
+      "title": "Platform Engineer",
+      "location": "Cambridge, UK",
+      "url": "https://example.com/jobs/58",
+      "keywordScore": 90,
+      "aiScore": 82,
+      "recommendation": "apply_as_is",
+      "advice": "The stack and level match well. Apply as is and link to a public project.",
+      "skills": ["node.js", "docker", "redis", "typescript", "postgresql"]
+    },
+    {
+      "date": "2026-12-03",
+      "source": "greenhouse",
+      "company": "harbour-maps",
+      "title": "Platform Engineer",
+      "location": "Bristol",
+      "url": "https://example.com/jobs/48",
+      "keywordScore": 70,
+      "aiScore": 76,
+      "recommendation": "apply_as_is",
+      "advice": "The stack and level match well. Apply as is and link to a public project.",
+      "skills": ["javascript", "typescript", "next.js"]
+    },
+    {
+      "date": "2026-12-03",
+      "source": "workable",
+      "company": "northwind-labs",
+      "title": "API Engineer",
+      "location": "London, United Kingdom",
+      "url": "https://example.com/jobs/49",
+      "keywordScore": 80,
+      "aiScore": 43,
+      "recommendation": "skip",
+      "advice": "The posting asks for much more people management than the resume shows.",
+      "skills": ["aws", "rest api", "node.js", "lambda"]
+    },
+    {
+      "date": "2026-12-03",
+      "source": "ashby",
+      "company": "granite-bank",
+      "title": "Backend Engineer",
+      "location": "Bristol",
+      "url": "https://example.com/jobs/50",
+      "keywordScore": 70,
+      "aiScore": 81,
+      "recommendation": "apply_as_is",
+      "advice": "Strong match. Apply with the current resume and mention the serverless work in the first lines.",
+      "skills": ["redis", "typescript", "terraform"]
+    },
+    {
+      "date": "2026-12-02",
+      "source": "workable",
+      "company": "driftwood",
+      "title": "Software Engineer, Platform",
+      "location": "Bristol",
+      "url": "https://example.com/jobs/42",
+      "keywordScore": 80,
+      "aiScore": 55,
+      "recommendation": "tailor_resume",
+      "advice": "Lead with the API design work and add numbers for traffic and latency. The posting mentions ownership several times, so describe one service run from design to production, including on-call and cost.",
+      "skills": ["docker", "postgresql", "react", "redis"]
+    },
+    {
+      "date": "2026-12-02",
+      "source": "greenhouse",
+      "company": "acme-cloud",
+      "title": "Full Stack Engineer",
+      "location": "London",
+      "url": "https://example.com/jobs/43",
+      "keywordScore": 100,
+      "aiScore": 50,
+      "recommendation": "skip",
+      "advice": "The role is mostly frontend with a framework that is not on the resume.",
+      "skills": ["nestjs", "graphql", "docker", "typescript", "node.js", "redis"]
+    },
+    {
+      "date": "2026-12-02",
+      "source": "workable",
+      "company": "evergreen-ai",
+      "title": "API Engineer",
+      "location": "Manchester",
+      "url": "https://example.com/jobs/44",
+      "keywordScore": 80,
+      "aiScore": 77,
+      "recommendation": "apply_as_is",
+      "advice": "The stack and level match well. Apply as is and link to a public project.",
+      "skills": ["node.js", "lambda", "docker", "aws"]
+    },
+    {
+      "date": "2026-12-02",
+      "source": "greenhouse",
+      "company": "cobalt-health",
+      "title": "Senior Software Engineer",
+      "location": "Remote UK",
+      "url": "https://example.com/jobs/45",
+      "keywordScore": 90,
+      "aiScore": 65,
+      "recommendation": "tailor_resume",
+      "advice": "Lead with the API design work and add numbers for traffic and latency. The posting mentions ownership several times, so describe one service run from design to production, including on-call and cost.",
+      "skills": ["rest api", "graphql", "aws", "docker", "react"]
+    },
+    {
+      "date": "2026-12-02",
+      "source": "workable",
+      "company": "bluefin-pay",
+      "title": "Node.js Developer",
+      "location": "London, United Kingdom",
+      "url": "https://example.com/jobs/46",
+      "keywordScore": 100,
+      "aiScore": 92,
+      "recommendation": "apply_as_is",
+      "advice": "Strong match. Apply with the current resume and mention the serverless work in the first lines.",
+      "skills": ["aws", "graphql", "node.js", "terraform", "nestjs", "redis"]
+    },
+    {
+      "date": "2026-12-02",
+      "source": "greenhouse",
+      "company": "evergreen-ai",
+      "title": "Product Engineer",
+      "location": "Edinburgh",
+      "url": "https://example.com/jobs/47",
+      "keywordScore": 100,
+      "aiScore": 85,
+      "recommendation": "apply_as_is",
+      "advice": "Strong match. Apply with the current resume and mention the serverless work in the first lines.",
+      "skills": ["nestjs", "sql", "docker", "node.js", "next.js", "typescript"]
+    },
+    {
+      "date": "2026-12-01",
+      "source": "ashby",
+      "company": "foxglove",
+      "title": "API Engineer",
+      "location": "Cambridge, UK",
+      "url": "https://example.com/jobs/38",
+      "keywordScore": 80,
+      "aiScore": 87,
+      "recommendation": "apply_as_is",
+      "advice": "Strong match. Apply with the current resume and mention the serverless work in the first lines.",
+      "skills": ["redis", "nestjs", "rest api", "aws"]
+    },
+    {
+      "date": "2026-12-01",
+      "source": "greenhouse",
+      "company": "foxglove",
+      "title": "API Engineer",
+      "location": "Manchester",
+      "url": "https://example.com/jobs/39",
+      "keywordScore": 90,
+      "aiScore": 79,
+      "recommendation": "apply_as_is",
+      "advice": "The stack and level match well. Apply as is and link to a public project.",
+      "skills": ["typescript", "postgresql", "aws", "next.js", "javascript"]
+    },
+    {
+      "date": "2026-12-01",
+      "source": "workable",
+      "company": "granite-bank",
+      "title": "Senior Software Engineer",
+      "location": "Manchester",
+      "url": "https://example.com/jobs/40",
+      "keywordScore": 80,
+      "aiScore": 54,
+      "recommendation": "skip",
+      "advice": "The role is mostly frontend with a framework that is not on the resume.",
+      "skills": ["docker", "node.js", "nestjs", "next.js"]
+    },
+    {
+      "date": "2026-12-01",
+      "source": "greenhouse",
+      "company": "foxglove",
+      "title": "Product Engineer",
+      "location": "Manchester",
+      "url": "https://example.com/jobs/41",
+      "keywordScore": 80,
+      "aiScore": 44,
+      "recommendation": "skip",
+      "advice": "The posting asks for much more people management than the resume shows.",
+      "skills": ["javascript", "aws", "node.js", "rest api"]
+    },
+    {
+      "date": "2026-11-30",
+      "source": "ashby",
+      "company": "driftwood",
+      "title": "Senior Software Engineer",
+      "location": "Manchester",
+      "url": "https://example.com/jobs/36",
+      "keywordScore": 70,
+      "aiScore": 59,
+      "recommendation": "tailor_resume",
+      "advice": "Move the AWS and TypeScript experience to the top.",
+      "skills": ["sql", "lambda", "graphql"]
+    },
+    {
+      "date": "2026-11-30",
+      "source": "greenhouse",
+      "company": "harbour-maps",
+      "title": "Full Stack Engineer",
+      "location": "Cambridge, UK",
+      "url": "https://example.com/jobs/37",
+      "keywordScore": 90,
+      "aiScore": 90,
+      "recommendation": "apply_as_is",
+      "advice": "Strong match. Apply with the current resume and mention the serverless work in the first lines.",
+      "skills": ["nestjs", "typescript", "graphql", "redis", "sql"]
+    }
+  ],
+  "skills": [
+    {
+      "name": "typescript",
+      "jobs": 35
+    },
+    {
+      "name": "aws",
+      "jobs": 33
+    },
+    {
+      "name": "node.js",
+      "jobs": 26
+    },
+    {
+      "name": "postgresql",
+      "jobs": 24
+    },
+    {
+      "name": "rest api",
+      "jobs": 20
+    },
+    {
+      "name": "docker",
+      "jobs": 19
+    },
+    {
+      "name": "redis",
+      "jobs": 19
+    },
+    {
+      "name": "lambda",
+      "jobs": 18
+    },
+    {
+      "name": "nestjs",
+      "jobs": 17
+    },
+    {
+      "name": "sql",
+      "jobs": 17
+    },
+    {
+      "name": "terraform",
+      "jobs": 17
+    },
+    {
+      "name": "next.js",
+      "jobs": 15
+    },
+    {
+      "name": "javascript",
+      "jobs": 13
+    },
+    {
+      "name": "graphql",
+      "jobs": 12
+    },
+    {
+      "name": "react",
+      "jobs": 10
+    }
+  ],
+  "daily": [
+    {
+      "date": "2026-11-17",
+      "counts": {
+        "fetched": 3952,
+        "matched": 14,
+        "enqueued": 14,
+        "written": 5,
+        "aiScored": 5,
+        "failedBoards": 1
+      },
+      "usage": {
+        "inputTokens": 11555,
+        "outputTokens": 860,
+        "costUsd": 0.00159
+      },
+      "crawler": {
+        "invocations": 1,
+        "failed": 0,
+        "coldStartSec": {
+          "last": 0.133,
+          "min": 0.133,
+          "max": 0.133,
+          "avg": 0.133
+        },
+        "durationSec": {
+          "last": 43.804,
+          "min": 43.804,
+          "max": 43.804,
+          "avg": 43.804
+        }
+      },
+      "processor": {
+        "invocations": 1,
+        "failed": 0,
+        "coldStartSec": {
+          "last": 0.934,
+          "min": 0.934,
+          "max": 0.934,
+          "avg": 0.934
+        },
+        "durationSec": {
+          "last": 7.075,
+          "min": 7.075,
+          "max": 7.075,
+          "avg": 7.075
+        }
+      }
+    },
+    {
+      "date": "2026-11-18",
+      "counts": {
+        "fetched": 4263,
+        "matched": 11,
+        "enqueued": 11,
+        "written": 3,
+        "aiScored": 3,
+        "failedBoards": 0
+      },
+      "usage": {
+        "inputTokens": 7335,
+        "outputTokens": 486,
+        "costUsd": 0.00098
+      },
+      "crawler": {
+        "invocations": 1,
+        "failed": 0,
+        "coldStartSec": {
+          "last": 0.141,
+          "min": 0.141,
+          "max": 0.141,
+          "avg": 0.141
+        },
+        "durationSec": {
+          "last": 43.601,
+          "min": 43.601,
+          "max": 43.601,
+          "avg": 43.601
+        }
+      },
+      "processor": {
+        "invocations": 1,
+        "failed": 0,
+        "coldStartSec": {
+          "last": 1.031,
+          "min": 1.031,
+          "max": 1.031,
+          "avg": 1.031
+        },
+        "durationSec": {
+          "last": 5.608,
+          "min": 5.608,
+          "max": 5.608,
+          "avg": 5.608
+        }
+      }
+    },
+    {
+      "date": "2026-11-19",
+      "counts": {
+        "fetched": 4232,
+        "matched": 16,
+        "enqueued": 16,
+        "written": 4,
+        "aiScored": 4,
+        "failedBoards": 2
+      },
+      "usage": {
+        "inputTokens": 9264,
+        "outputTokens": 692,
+        "costUsd": 0.00127
+      },
+      "crawler": {
+        "invocations": 1,
+        "failed": 0,
+        "coldStartSec": {
+          "last": 0.134,
+          "min": 0.134,
+          "max": 0.134,
+          "avg": 0.134
+        },
+        "durationSec": {
+          "last": 54.117,
+          "min": 54.117,
+          "max": 54.117,
+          "avg": 54.117
+        }
+      },
+      "processor": {
+        "invocations": 1,
+        "failed": 0,
+        "coldStartSec": {
+          "last": 1.125,
+          "min": 1.125,
+          "max": 1.125,
+          "avg": 1.125
+        },
+        "durationSec": {
+          "last": 7.104,
+          "min": 7.104,
+          "max": 7.104,
+          "avg": 7.104
+        }
+      }
+    },
+    {
+      "date": "2026-11-20",
+      "counts": {
+        "fetched": 4144,
+        "matched": 12,
+        "enqueued": 12,
+        "written": 2,
+        "aiScored": 2,
+        "failedBoards": 0
+      },
+      "usage": {
+        "inputTokens": 4468,
+        "outputTokens": 316,
+        "costUsd": 0.0006
+      },
+      "crawler": {
+        "invocations": 1,
+        "failed": 0,
+        "coldStartSec": {
+          "last": 0.133,
+          "min": 0.133,
+          "max": 0.133,
+          "avg": 0.133
+        },
+        "durationSec": {
+          "last": 38.704,
+          "min": 38.704,
+          "max": 38.704,
+          "avg": 38.704
+        }
+      },
+      "processor": {
+        "invocations": 1,
+        "failed": 0,
+        "coldStartSec": {
+          "last": 0.86,
+          "min": 0.86,
+          "max": 0.86,
+          "avg": 0.86
+        },
+        "durationSec": {
+          "last": 4.428,
+          "min": 4.428,
+          "max": 4.428,
+          "avg": 4.428
+        }
+      }
+    },
+    {
+      "date": "2026-11-22",
+      "counts": {
+        "fetched": 4075,
+        "matched": 9,
+        "enqueued": 9,
+        "written": 1,
+        "aiScored": 1,
+        "failedBoards": 0
+      },
+      "usage": {
+        "inputTokens": 2413,
+        "outputTokens": 171,
+        "costUsd": 0.00033
+      },
+      "crawler": {
+        "invocations": 1,
+        "failed": 0,
+        "coldStartSec": {
+          "last": 0.14,
+          "min": 0.14,
+          "max": 0.14,
+          "avg": 0.14
+        },
+        "durationSec": {
+          "last": 57.028,
+          "min": 57.028,
+          "max": 57.028,
+          "avg": 57.028
+        }
+      },
+      "processor": {
+        "invocations": 1,
+        "failed": 0,
+        "coldStartSec": {
+          "last": 0.964,
+          "min": 0.964,
+          "max": 0.964,
+          "avg": 0.964
+        },
+        "durationSec": {
+          "last": 3.839,
+          "min": 3.839,
+          "max": 3.839,
+          "avg": 3.839
+        }
+      }
+    },
+    {
+      "date": "2026-11-23",
+      "counts": {
+        "fetched": 4397,
+        "matched": 18,
+        "enqueued": 18,
+        "written": 6,
+        "aiScored": 6,
+        "failedBoards": 1
+      },
+      "usage": {
+        "inputTokens": 14358,
+        "outputTokens": 1254,
+        "costUsd": 0.00206
+      },
+      "crawler": {
+        "invocations": 1,
+        "failed": 0,
+        "coldStartSec": {
+          "last": 0.11,
+          "min": 0.11,
+          "max": 0.11,
+          "avg": 0.11
+        },
+        "durationSec": {
+          "last": 39.206,
+          "min": 39.206,
+          "max": 39.206,
+          "avg": 39.206
+        }
+      },
+      "processor": {
+        "invocations": 1,
+        "failed": 0,
+        "coldStartSec": {
+          "last": 0.996,
+          "min": 0.996,
+          "max": 0.996,
+          "avg": 0.996
+        },
+        "durationSec": {
+          "last": 10.318,
+          "min": 10.318,
+          "max": 10.318,
+          "avg": 10.318
+        }
+      }
+    },
+    {
+      "date": "2026-11-24",
+      "counts": {
+        "fetched": 4489,
+        "matched": 15,
+        "enqueued": 15,
+        "written": 3,
+        "aiScored": 3,
+        "failedBoards": 0
+      },
+      "usage": {
+        "inputTokens": 7263,
+        "outputTokens": 543,
+        "costUsd": 0.001
+      },
+      "crawler": {
+        "invocations": 1,
+        "failed": 0,
+        "coldStartSec": {
+          "last": 0.145,
+          "min": 0.145,
+          "max": 0.145,
+          "avg": 0.145
+        },
+        "durationSec": {
+          "last": 46.933,
+          "min": 46.933,
+          "max": 46.933,
+          "avg": 46.933
+        }
+      },
+      "processor": {
+        "invocations": 1,
+        "failed": 0,
+        "coldStartSec": {
+          "last": 0.836,
+          "min": 0.836,
+          "max": 0.836,
+          "avg": 0.836
+        },
+        "durationSec": {
+          "last": 6.487,
+          "min": 6.487,
+          "max": 6.487,
+          "avg": 6.487
+        }
+      }
+    },
+    {
+      "date": "2026-11-25",
+      "counts": {
+        "fetched": 4398,
+        "matched": 13,
+        "enqueued": 13,
+        "written": 4,
+        "aiScored": 4,
+        "failedBoards": 3
+      },
+      "usage": {
+        "inputTokens": 9888,
+        "outputTokens": 812,
+        "costUsd": 0.00139
+      },
+      "crawler": {
+        "invocations": 1,
+        "failed": 0,
+        "coldStartSec": {
+          "last": 0.12,
+          "min": 0.12,
+          "max": 0.12,
+          "avg": 0.12
+        },
+        "durationSec": {
+          "last": 48.179,
+          "min": 48.179,
+          "max": 48.179,
+          "avg": 48.179
+        }
+      },
+      "processor": {
+        "invocations": 1,
+        "failed": 0,
+        "coldStartSec": {
+          "last": 0.993,
+          "min": 0.993,
+          "max": 0.993,
+          "avg": 0.993
+        },
+        "durationSec": {
+          "last": 6.724,
+          "min": 6.724,
+          "max": 6.724,
+          "avg": 6.724
+        }
+      }
+    },
+    {
+      "date": "2026-11-26",
+      "counts": {
+        "fetched": 0,
+        "matched": 0,
+        "enqueued": 0,
+        "written": 0,
+        "aiScored": 0,
+        "failedBoards": 0
+      },
+      "usage": {
+        "inputTokens": 0,
+        "outputTokens": 0,
+        "costUsd": 0
+      },
+      "crawler": {
+        "invocations": 1,
+        "failed": 1,
+        "coldStartSec": {
+          "last": 0.131,
+          "min": 0.131,
+          "max": 0.131,
+          "avg": 0.131
+        },
+        "durationSec": {
+          "last": 12.4,
+          "min": 12.4,
+          "max": 12.4,
+          "avg": 12.4
+        }
+      },
+      "processor": {
+        "invocations": 0,
+        "failed": 0,
+        "coldStartSec": {
+          "last": null,
+          "min": null,
+          "max": null,
+          "avg": null
+        },
+        "durationSec": {
+          "last": null,
+          "min": null,
+          "max": null,
+          "avg": null
+        }
+      }
+    },
+    {
+      "date": "2026-11-27",
+      "counts": {
+        "fetched": 4414,
+        "matched": 17,
+        "enqueued": 17,
+        "written": 5,
+        "aiScored": 4,
+        "failedBoards": 1
+      },
+      "usage": {
+        "inputTokens": 9568,
+        "outputTokens": 840,
+        "costUsd": 0.00138
+      },
+      "crawler": {
+        "invocations": 1,
+        "failed": 0,
+        "coldStartSec": {
+          "last": 0.117,
+          "min": 0.117,
+          "max": 0.117,
+          "avg": 0.117
+        },
+        "durationSec": {
+          "last": 54.771,
+          "min": 54.771,
+          "max": 54.771,
+          "avg": 54.771
+        }
+      },
+      "processor": {
+        "invocations": 1,
+        "failed": 0,
+        "coldStartSec": {
+          "last": 1.069,
+          "min": 1.069,
+          "max": 1.069,
+          "avg": 1.069
+        },
+        "durationSec": {
+          "last": 6.784,
+          "min": 6.784,
+          "max": 6.784,
+          "avg": 6.784
+        }
+      }
+    },
+    {
+      "date": "2026-11-28",
+      "counts": {
+        "fetched": 4313,
+        "matched": 10,
+        "enqueued": 10,
+        "written": 2,
+        "aiScored": 2,
+        "failedBoards": 0
+      },
+      "usage": {
+        "inputTokens": 4600,
+        "outputTokens": 374,
+        "costUsd": 0.00065
+      },
+      "crawler": {
+        "invocations": 1,
+        "failed": 0,
+        "coldStartSec": {
+          "last": 0.125,
+          "min": 0.125,
+          "max": 0.125,
+          "avg": 0.125
+        },
+        "durationSec": {
+          "last": 52.575,
+          "min": 52.575,
+          "max": 52.575,
+          "avg": 52.575
+        }
+      },
+      "processor": {
+        "invocations": 1,
+        "failed": 0,
+        "coldStartSec": {
+          "last": 1.113,
+          "min": 1.113,
+          "max": 1.113,
+          "avg": 1.113
+        },
+        "durationSec": {
+          "last": 5.002,
+          "min": 5.002,
+          "max": 5.002,
+          "avg": 5.002
+        }
+      }
+    },
+    {
+      "date": "2026-11-29",
+      "counts": {
+        "fetched": 4208,
+        "matched": 0,
+        "enqueued": 0,
+        "written": 0,
+        "aiScored": 0,
+        "failedBoards": 0
+      },
+      "usage": {
+        "inputTokens": 0,
+        "outputTokens": 0,
+        "costUsd": 0
+      },
+      "crawler": {
+        "invocations": 1,
+        "failed": 0,
+        "coldStartSec": {
+          "last": 0.114,
+          "min": 0.114,
+          "max": 0.114,
+          "avg": 0.114
+        },
+        "durationSec": {
+          "last": 46.376,
+          "min": 46.376,
+          "max": 46.376,
+          "avg": 46.376
+        }
+      },
+      "processor": {
+        "invocations": 0,
+        "failed": 0,
+        "coldStartSec": {
+          "last": null,
+          "min": null,
+          "max": null,
+          "avg": null
+        },
+        "durationSec": {
+          "last": null,
+          "min": null,
+          "max": null,
+          "avg": null
+        }
+      }
+    },
+    {
+      "date": "2026-11-30",
+      "counts": {
+        "fetched": 4136,
+        "matched": 8,
+        "enqueued": 8,
+        "written": 2,
+        "aiScored": 2,
+        "failedBoards": 1
+      },
+      "usage": {
+        "inputTokens": 4544,
+        "outputTokens": 326,
+        "costUsd": 0.00062
+      },
+      "crawler": {
+        "invocations": 1,
+        "failed": 0,
+        "coldStartSec": {
+          "last": 0.128,
+          "min": 0.128,
+          "max": 0.128,
+          "avg": 0.128
+        },
+        "durationSec": {
+          "last": 52.373,
+          "min": 52.373,
+          "max": 52.373,
+          "avg": 52.373
+        }
+      },
+      "processor": {
+        "invocations": 1,
+        "failed": 0,
+        "coldStartSec": {
+          "last": 1.148,
+          "min": 1.148,
+          "max": 1.148,
+          "avg": 1.148
+        },
+        "durationSec": {
+          "last": 5.06,
+          "min": 5.06,
+          "max": 5.06,
+          "avg": 5.06
+        }
+      }
+    },
+    {
+      "date": "2026-12-01",
+      "counts": {
+        "fetched": 4335,
+        "matched": 14,
+        "enqueued": 14,
+        "written": 4,
+        "aiScored": 4,
+        "failedBoards": 0
+      },
+      "usage": {
+        "inputTokens": 9700,
+        "outputTokens": 632,
+        "costUsd": 0.00129
+      },
+      "crawler": {
+        "invocations": 1,
+        "failed": 0,
+        "coldStartSec": {
+          "last": 0.125,
+          "min": 0.125,
+          "max": 0.125,
+          "avg": 0.125
+        },
+        "durationSec": {
+          "last": 40.981,
+          "min": 40.981,
+          "max": 40.981,
+          "avg": 40.981
+        }
+      },
+      "processor": {
+        "invocations": 1,
+        "failed": 0,
+        "coldStartSec": {
+          "last": 0.809,
+          "min": 0.809,
+          "max": 0.809,
+          "avg": 0.809
+        },
+        "durationSec": {
+          "last": 8.428,
+          "min": 8.428,
+          "max": 8.428,
+          "avg": 8.428
+        }
+      }
+    },
+    {
+      "date": "2026-12-02",
+      "counts": {
+        "fetched": 4100,
+        "matched": 19,
+        "enqueued": 19,
+        "written": 6,
+        "aiScored": 6,
+        "failedBoards": 2
+      },
+      "usage": {
+        "inputTokens": 14574,
+        "outputTokens": 1104,
+        "costUsd": 0.00201
+      },
+      "crawler": {
+        "invocations": 1,
+        "failed": 0,
+        "coldStartSec": {
+          "last": 0.104,
+          "min": 0.104,
+          "max": 0.104,
+          "avg": 0.104
+        },
+        "durationSec": {
+          "last": 40.777,
+          "min": 40.777,
+          "max": 40.777,
+          "avg": 40.777
+        }
+      },
+      "processor": {
+        "invocations": 1,
+        "failed": 0,
+        "coldStartSec": {
+          "last": 1.048,
+          "min": 1.048,
+          "max": 1.048,
+          "avg": 1.048
+        },
+        "durationSec": {
+          "last": 9.706,
+          "min": 9.706,
+          "max": 9.706,
+          "avg": 9.706
+        }
+      }
+    },
+    {
+      "date": "2026-12-03",
+      "counts": {
+        "fetched": 4016,
+        "matched": 16,
+        "enqueued": 16,
+        "written": 3,
+        "aiScored": 3,
+        "failedBoards": 0
+      },
+      "usage": {
+        "inputTokens": 14328,
+        "outputTokens": 1254,
+        "costUsd": 0.00206
+      },
+      "crawler": {
+        "invocations": 1,
+        "failed": 0,
+        "coldStartSec": {
+          "last": 0.099,
+          "min": 0.099,
+          "max": 0.099,
+          "avg": 0.099
+        },
+        "durationSec": {
+          "last": 39.678,
+          "min": 39.678,
+          "max": 39.678,
+          "avg": 39.678
+        }
+      },
+      "processor": {
+        "invocations": 2,
+        "failed": 1,
+        "coldStartSec": {
+          "last": 1.144,
+          "min": 1.144,
+          "max": 1.144,
+          "avg": 1.144
+        },
+        "durationSec": {
+          "last": 6.202,
+          "min": 6.16,
+          "max": 6.202,
+          "avg": 6.181
+        }
+      }
+    },
+    {
+      "date": "2026-12-05",
+      "counts": {
+        "fetched": 3986,
+        "matched": 21,
+        "enqueued": 21,
+        "written": 8,
+        "aiScored": 6,
+        "failedBoards": 1
+      },
+      "usage": {
+        "inputTokens": 15918,
+        "outputTokens": 954,
+        "costUsd": 0.00207
+      },
+      "crawler": {
+        "invocations": 1,
+        "failed": 0,
+        "coldStartSec": {
+          "last": 0.103,
+          "min": 0.103,
+          "max": 0.103,
+          "avg": 0.103
+        },
+        "durationSec": {
+          "last": 48.27,
+          "min": 48.27,
+          "max": 48.27,
+          "avg": 48.27
+        }
+      },
+      "processor": {
+        "invocations": 1,
+        "failed": 0,
+        "coldStartSec": {
+          "last": 1.059,
+          "min": 1.059,
+          "max": 1.059,
+          "avg": 1.059
+        },
+        "durationSec": {
+          "last": 8.74,
+          "min": 8.74,
+          "max": 8.74,
+          "avg": 8.74
+        }
+      }
+    },
+    {
+      "date": "2026-12-06",
+      "counts": {
+        "fetched": 4230,
+        "matched": 12,
+        "enqueued": 12,
+        "written": 2,
+        "aiScored": 2,
+        "failedBoards": 4
+      },
+      "usage": {
+        "inputTokens": 4886,
+        "outputTokens": 358,
+        "costUsd": 0.00067
+      },
+      "crawler": {
+        "invocations": 1,
+        "failed": 0,
+        "coldStartSec": {
+          "last": 0.123,
+          "min": 0.123,
+          "max": 0.123,
+          "avg": 0.123
+        },
+        "durationSec": {
+          "last": 50.871,
+          "min": 50.871,
+          "max": 50.871,
+          "avg": 50.871
+        }
+      },
+      "processor": {
+        "invocations": 1,
+        "failed": 0,
+        "coldStartSec": {
+          "last": 0.836,
+          "min": 0.836,
+          "max": 0.836,
+          "avg": 0.836
+        },
+        "durationSec": {
+          "last": 5.018,
+          "min": 5.018,
+          "max": 5.018,
+          "avg": 5.018
+        }
+      }
+    },
+    {
+      "date": "2026-12-07",
+      "counts": {
+        "fetched": 3970,
+        "matched": 15,
+        "enqueued": 15,
+        "written": 5,
+        "aiScored": 4,
+        "failedBoards": 2
+      },
+      "usage": {
+        "inputTokens": 9344,
+        "outputTokens": 720,
+        "costUsd": 0.00129
+      },
+      "crawler": {
+        "invocations": 1,
+        "failed": 0,
+        "coldStartSec": {
+          "last": 0.121,
+          "min": 0.121,
+          "max": 0.121,
+          "avg": 0.121
+        },
+        "durationSec": {
+          "last": 39.084,
+          "min": 39.084,
+          "max": 39.084,
+          "avg": 39.084
+        }
+      },
+      "processor": {
+        "invocations": 1,
+        "failed": 0,
+        "coldStartSec": {
+          "last": 1.129,
+          "min": 1.129,
+          "max": 1.129,
+          "avg": 1.129
+        },
+        "durationSec": {
+          "last": 7.136,
+          "min": 7.136,
+          "max": 7.136,
+          "avg": 7.136
+        }
+      }
+    }
+  ]
+}
