@@ -173,3 +173,23 @@
     @apply font-sans;
   }
 }
+
+/* live dot of the success status pill */
+.live-dot {
+  animation: live-pulse 2s infinite;
+}
+
+@keyframes live-pulse {
+  from {
+    box-shadow: 0 0 0 0 rgba(0, 202, 114, 0.55);
+  }
+  to {
+    box-shadow: 0 0 0 7px transparent;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .live-dot {
+    animation: none;
+  }
+}
