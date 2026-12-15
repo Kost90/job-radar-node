@@ -1,10 +1,5 @@
 import * as z from "zod/mini";
-import {
-  ATS_NAMES,
-  DASHBOARD_LIMITS,
-  MAX_RECENT_JOBS,
-  RECOMMENDATIONS,
-} from "./constants";
+import { ATS_NAMES, DASHBOARD_LIMITS, MAX_RECENT_JOBS, RECOMMENDATIONS } from "./constants";
 
 const codePoints = (s: string) => {
   let n = 0;
@@ -95,8 +90,6 @@ export const DashboardV1Schema = z.strictObject({
   }),
   ai: z.strictObject({ lastRun: UsageSchema, total: UsageSchema }),
   recentJobs: z.array(JobSchema).check(z.maxLength(MAX_RECENT_JOBS)),
-  skills: z.array(
-    z.strictObject({ name: nonEmpty, jobs: z.int().check(z.gte(1)) }),
-  ),
+  skills: z.array(z.strictObject({ name: nonEmpty, jobs: z.int().check(z.gte(1)) })),
   daily: z.array(DaySchema),
 });

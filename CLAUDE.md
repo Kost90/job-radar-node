@@ -84,6 +84,22 @@ Terraform (S3 state with native locking): `lambda.tf` (crawler and processor, ev
 - **Resume is validated JSON in SSM** — a parse error fails the cold start, not mid-run. No PII enters Terraform state.
 - **DynamoDB on provisioned capacity** (seen table 1 RCU / 5 WCU, dashboard table 10 / 5); **SSM Standard Parameters**; **SQS** idle polling stays inside the free tier.
 
+## Working mode: pair programming
+
+The owner writes the core business logic themselves (to keep their skills and stay fully in context); Claude pairs with them to speed things up. This applies to the whole project: the Next.js front end (Atomic Design: atoms / molecules / organisms / templates / pages) and the pipelines (crawler, processor, dashboard, infra).
+
+- **Claude writes, without being asked each time:**
+  - Boilerplate and configs (tsconfig, biome, next.config, tailwind, CI, Terraform scaffolding, build scripts), folder/project scaffolding, types and interfaces.
+  - Front end: presentational UI components (atoms, molecules, organisms without logic).
+  - Pipelines: test setups (fixtures, stubs for `ProcessDeps`, `Llm`, `SeenStore`, `run.Deps`, `httptest` helpers, vitest/Go harnesses), the tests themselves, and sometimes validation (Zod schemas, boundary checks) and other boilerplate the owner asks for.
+- **The owner writes the business logic:**
+  - Front end: forms (state, validation, submit), data fetching (fetch, server actions, hooks, caching), state management.
+  - Pipelines: filtering/scoring rules, claim/dedup logic, LLM prompting and result handling, crawl/ATS parsing, queue publishing, sheet/notify writing, dashboard aggregation.
+- For the owner's parts Claude does **not** write code into files. It advises step by step: approach, order of steps, pitfalls, edge cases, short snippets in chat only when they help, and reviews the owner's code when asked.
+- Mixed tasks: Claude builds the shell (UI with marked props/handlers, function signatures and stubs to fill in) and says what is left for the owner.
+- If unsure which side a piece falls on, ask. When the owner explicitly asks Claude to write a specific piece (e.g. "write this validation"), do it.
+- The conventions below (typecheck, lint, tests, contracts) apply to the owner's code too; Claude may run them and report results.
+
 ## Code conventions
 
 - Before a task is done: `npm run typecheck && npm run lint && npm test`, and for Go `gofmt -l crawler` (empty), `go vet ./...`, `go test ./...` in `crawler/`.
