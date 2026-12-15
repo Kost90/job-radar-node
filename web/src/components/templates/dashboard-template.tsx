@@ -1,21 +1,23 @@
 "use client";
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { ErrorState } from "@/components/molecules/error-state";
 import { DashboardSkeleton } from "@/components/organisms/dashboard-skeleton";
 import { Header } from "@/components/organisms/header";
 import { LastRunStrip } from "@/components/organisms/last-run-strip";
 import { useDashboard } from "@/hooks/use-dashboard";
+import { useRange } from "@/hooks/use-range";
 import { useSound } from "@/hooks/use-sound";
-import { DEFAULT_RANGE } from "@/lib/constants";
 import type { DashboardError } from "@/lib/errors";
-import type { Range } from "@/lib/types";
+import { selectRange } from "@/lib/range";
 
 export function DashboardTemplate() {
-  const [range, setRange] = useState<Range>(DEFAULT_RANGE);
+  const [range, setRange] = useRange();
   const { muted, toggleMute, soundProps } = useSound();
   const [replayKey, setReplayKey] = useState(0);
 
   const { data, error, isLoading, refetch } = useDashboard();
+  // the range-dependent data (daily, sums, previous period, recent jobs); totals, lastRun, lambdas, skills come from `data`
+  const view = useMemo(() => (data ? selectRange(data, range) : null), [data, range]);
 
   // refetch() clears `error`; keep showing the last one while retrying so the focused "Try again" button stays mounted
   const [failure, setFailure] = useState<DashboardError | null>(null);
@@ -35,12 +37,14 @@ export function DashboardTemplate() {
           onReplay={() => setReplayKey((k) => k + 1)}
           soundProps={soundProps}
         />
-        {/* keyed by replayKey: Replay restarts the sections' animations but keeps focus in the header */}
-        <div key={replayKey} className="flex flex-col gap-4">
-          {data ? (
+        {/* keyed by replayKey and range: Replay and a range change restart the sections' animations (DESIGN.md 3.2)
+            but keep focus in the header */}
+        <div key={`${replayKey}-${range}`} className="flex flex-col gap-4">
+          {data && view ? (
             <>
               <LastRunStrip lastRun={data.lastRun} />
-              {/* TODO(owner): sections (KPI grid, activity chart, ...) go here */}
+              {/* TODO(owner): sections go here, fed by `view`: KPI grid (view.counts, view.previous), activity chart
+                  (view.days), AI spend (view.usage, view.days), recent jobs (view.recentJobs) */}
             </>
           ) : failure ? (
             <ErrorState error={failure} onRetry={refetch} retrying={isLoading} />

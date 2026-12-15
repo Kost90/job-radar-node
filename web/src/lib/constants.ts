@@ -10,6 +10,8 @@ export const MAX_RECENT_JOBS = 30;
 export const FETCH_TIMEOUT_MS = 15_000;
 export const RANGES = [7, 14, 21] as const;
 export const DEFAULT_RANGE = 7;
+/** days of `daily` and `recentJobs` the backend keeps (docs/dashboard.md) */
+export const DATA_WINDOW_DAYS = 21;
 export const SOUND_STORAGE_KEY = "job-radar:muted";
 // Colours are fixed per metric everywhere (DESIGN.md 1.2). Class names are literal so Tailwind sees them.
 export const METRICS = [

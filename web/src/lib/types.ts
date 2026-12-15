@@ -10,3 +10,28 @@ export type LambdaStats = DashboardV1["lambdas"]["crawler"];
 export type Recommendation = NonNullable<DashboardJob["recommendation"]>;
 export type Range = (typeof RANGES)[number];
 export type LastRun = NonNullable<DashboardV1["lastRun"]>;
+export type Usage = DashboardDay["usage"];
+
+/** one day of the selected range; a date without a `daily` entry has zero counts and `hasData: false` */
+export type RangeDay = {
+  date: string;
+  counts: DashboardCounts;
+  usage: Usage;
+  hasData: boolean;
+};
+
+/** the range-dependent part of the dashboard: the last `range` UTC days up to `generatedAt` */
+export type RangeView = {
+  range: Range;
+  /** first and last date of the window, `YYYY-MM-DD` */
+  from: string;
+  to: string;
+  /** exactly `range` days, oldest first */
+  days: RangeDay[];
+  counts: DashboardCounts;
+  usage: Usage;
+  /** the same sums for the `range` days before `from`; null when that period is older than the data the backend keeps */
+  previous: DashboardCounts | null;
+  /** newest first, only jobs dated inside the window */
+  recentJobs: DashboardJob[];
+};
