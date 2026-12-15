@@ -1,6 +1,6 @@
 # job-radar dashboard
 
-A public portfolio page showing the results of each run. Status: steps 1-5 of the [implementation steps](#implementation-steps) are written; nothing is deployed yet.
+A public portfolio page showing the results of each run. Status: steps 1-5 and 7 of the [implementation steps](#implementation-steps) are written; step 6 (the page) is in progress.
 
 ## Summary
 
@@ -272,7 +272,7 @@ Steps 1-5 make the data appear in S3 (first PR); steps 6-8 add the page (second 
   - Apply role: `s3:*` on the bucket `job-radar-web-<account id>` only (the exact name: `job-radar-*` would include the state bucket, and a wildcard also matches other accounts' buckets). CloudFront: read all distributions of the account; create, update, delete and invalidate only those tagged `Project = job-radar` (their ids are random, so there is no name to limit by); manage all origin access controls, which have no tags. `TagResource` is needed to create the distribution: `default_tags` are sent with the create call. The rest of step 4 is covered by the existing `job-radar*` prefixes.
   - Plan role, to refresh what step 4 created: the subscription filters, `lambda:GetPolicy` (for `aws_lambda_permission`; `lambda:GetFunction*` does not include it), the CloudFront reads, and the bucket's configuration with `s3:ListBucket` (without it the provider takes the bucket for missing and every plan wants to create it).
 - [ ] **6. Frontend.** `web/` with App Router, TypeScript and `output: 'export'`: stat tiles, charts, jobs table, skills chart. Sample JSON in `web/public/data/` for local work.
-- [ ] **7. CI/CD.** A `web` job in `ci.yml`. In `deploy.yml`, build `web/` before AWS credentials are configured; after apply run `aws s3 sync web/out s3://<bucket> --delete --exclude "data/*"` and a CloudFront invalidation.
+- [x] **7. CI/CD.** A `web` job in `ci.yml` (typecheck, lint, test, build). `web/` has its own `vitest`; the root `npm test` runs only `test/`. In `deploy.yml`, `web/` is checked and built before AWS credentials are configured; after apply, **Deploy site** syncs `web/out` with `--exclude "data/*"` in three passes (`_next/static` first with `immutable`, then the rest with `--delete` and `max-age=0, s-maxage=86400`, then, after a `/*` invalidation has finished, old hashed assets deleted). **Smoke test site** checks `/`, `/data/dashboard.json`, a 404 for a missing page and a 403 for direct S3 access. `infra/web.tf` maps S3's 403 and 404 to `/404.html` with status 404.
 - [ ] **8. Docs.** `CLAUDE.md`, `README.md`, `.gitignore` (`web/.next`, `web/out`).
 
 ## Verification

@@ -22,6 +22,11 @@ go run -C crawler ./cmd/local -print | npm run dev -- --dry-run   # the same, pi
 npm run dev -- --input jobs.ndjson   # processor on saved messages, writes to the real sheet
 npm run try:llm -- --input jobs.ndjson   # LLM prompt playground; writes nothing
 npm run dashboard -- --out dashboard.json   # dashboard.json from the real dashboard table; writes nothing
+
+# web/ (its own package.json and lockfile; run inside web/)
+npm ci && npm run typecheck && npm run lint && npm test
+npm run dev                     # local page on :3000, reads the sample web/public/data/dashboard.json
+npm run build                   # static export -> web/out
 ```
 
 The dev scripts load `.env` (copy from `.env.example`). On Windows, run vitest from a shell whose working directory starts with an uppercase `C:\`: with a lowercase `c:` vitest loads twice and every suite fails with "failed to find the current suite".
@@ -66,6 +71,10 @@ JSON Schemas are the source of truth for everything crossing a function boundary
 
 A third function, outside the pipeline: CloudWatch Logs subscription filters on the crawler's and processor's log groups invoke it. `handler.ts` merges summary lines and `platform.report` into `RUN` rows (`logs.ts`, `store.ts`) and adds each summary line once to the all-time `TOTAL` row (a transaction that also marks the `RUN` row `counted_at`; never `PutItem` on `TOTAL`), `rebuild.ts` recomputes today's and yesterday's `DAY` rows, `LAST_RUN` and the 7-day Lambda statistics with the pure functions in `build.ts` and uploads `data/dashboard.json` (contract `dashboard.v1`) to S3 with an `If-Match` / `If-None-Match` write, retrying once on a conflict. The processor writes the `JOB` rows (`jobs.ts`). `JOB`, `RUN` and `DAY` rows expire after 21 days; `TOTAL` and `LAST_RUN` never do. Bundle `dist-dashboard/`; S3 code must never be imported from `src/handler.ts`.
 
+### Web (`web/`, Next.js static export)
+
+The public page: `output: "export"` to `web/out`, served from the private web bucket through CloudFront (`infra/web.tf`, missing paths → `/404.html`). The browser fetches `/data/dashboard.json` (validated with Zod in `web/src/lib/schema.ts`), so new data needs no rebuild. `data/` in the bucket belongs to the dashboard function only: the deploy never uploads or deletes it (`web/public/data/` is a local sample). Own `package.json`, lockfile, Biome config and vitest; the root tooling ignores `web/`.
+
 ### Configuration
 
 - `crawler/internal/config/companies.json` — `{ ats, slug }` list; `ats` is `greenhouse | ashby | workable`, slug `^[A-Za-z0-9._-]+$`
@@ -74,7 +83,7 @@ A third function, outside the pipeline: CloudWatch Logs subscription filters on 
 
 ### Infrastructure (`infra/`)
 
-Terraform (S3 state with native locking): `lambda.tf` (crawler and processor, event source mapping: batch 100, window 60 s, `ReportBatchItemFailures`, max concurrency 2), `sqs.tf` (queue: visibility 6× processor timeout, DLQ after `max_receive_count`), `iam.tf` (one role per function), `alarms.tf` (Errors per function + DLQ), `dashboard.tf` (dashboard table, function, role, log subscription filters, daily rebuild), `web.tf` (private S3 bucket behind CloudFront). `infra/bootstrap/` is one-time setup (state bucket, OIDC provider, CI roles), applied by hand — CI cannot widen its own permissions directly, so new AWS resource types need a bootstrap apply first. PRs get a plan comment; merges to main apply and smoke-test all three functions.
+Terraform (S3 state with native locking): `lambda.tf` (crawler and processor, event source mapping: batch 100, window 60 s, `ReportBatchItemFailures`, max concurrency 2), `sqs.tf` (queue: visibility 6× processor timeout, DLQ after `max_receive_count`), `iam.tf` (one role per function), `alarms.tf` (Errors per function + DLQ), `dashboard.tf` (dashboard table, function, role, log subscription filters, daily rebuild), `web.tf` (private S3 bucket behind CloudFront). `infra/bootstrap/` is one-time setup (state bucket, OIDC provider, CI roles), applied by hand — CI cannot widen its own permissions directly, so new AWS resource types need a bootstrap apply first. PRs get a plan comment; merges to main apply, upload the site (`aws s3 sync web/out` excluding `data/*`, then a `/*` invalidation) and smoke-test all three functions and the site. `ci.yml` has a `processor`, a `web` and a `crawler` job.
 
 ### Key design constraints
 
@@ -112,7 +121,7 @@ The owner writes the core business logic themselves (to keep their skills and st
 
 ## Testing
 
-- Node tests live in `test/**/*.test.ts` (vitest); Go tests next to the code (`*_test.go`), table-driven.
+- Node tests live in `test/**/*.test.ts` (vitest, root `npm test` runs only `test/`), web tests in `web/test/**` (`npm test` inside `web/`); Go tests next to the code (`*_test.go`), table-driven.
 - Stub external services through `ProcessDeps`, the `Llm` interface and `SeenStore` (Node) or `run.Deps`, `ats.Source`, `queue.SQSAPI` and `httptest` (Go) — not by mocking `fetch` globally.
 - Pure functions (`MatchJob`, dedup, `htmltext.ToText`) get table-driven tests.
 - Contract tests: `test/contracts.test.ts` (fixtures + Zod vs JSON Schema drift check) and `crawler/internal/contract`, `crawler/internal/run` (fixtures and real `Run` output validated against the schema files).
