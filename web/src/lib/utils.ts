@@ -19,6 +19,35 @@ export function formatCount(n: number): string {
   return String(n);
 }
 
+/**
+ * dollars with enough decimals for a few cents a day (design's fUsd): null -> "—", 0 -> "$0", 0.00129 -> "$0.00129",
+ * 0.0638 -> "$0.0638", 12.5 -> "$12.50". The precision is picked after rounding, like formatSeconds: 0.999996 is
+ * "$1.00", not "$1.0000", and 0.009999 is "$0.0100". A cost too small for 5 decimals is "<$0.00001", never "$0.00000"
+ */
+export function formatUsd(usd: number | null): string {
+  if (usd === null || !Number.isFinite(usd)) return "—";
+  if (usd === 0) return "$0";
+  const cents = usd.toFixed(2);
+  if (Number(cents) >= 1) return `$${cents}`;
+  const fourth = usd.toFixed(4);
+  if (Number(fourth) >= 0.01) return `$${fourth}`;
+  const fifth = usd.toFixed(5);
+  return Number(fifth) === 0 ? "<$0.00001" : `$${fifth}`;
+}
+
+/**
+ * a share 0..1 as a percentage: null -> "—", 0 -> "0%", 0.9311 -> "93.1%", 0.0042 -> "0.42%" (2 decimals below 1%).
+ * Picked after rounding (0.00999 -> "1.0%"), and a share that is neither 0 nor 1 never shows as one: "<0.01%", ">99.9%"
+ */
+export function formatPercent(share: number | null): string {
+  if (share === null || !Number.isFinite(share)) return "—";
+  if (share === 0) return "0%";
+  const one = (share * 100).toFixed(1);
+  if (Number(one) >= 1) return one === "100.0" && share < 1 ? ">99.9%" : `${one}%`;
+  const two = (share * 100).toFixed(2);
+  return Number(two) === 0 ? "<0.01%" : `${two}%`;
+}
+
 /** seconds for the Lambda cards: null -> "—", 0.121 -> "121 ms", 43.277 -> "43.3 s"; 0.9996 rounds to "1.0 s", not "1000 ms" */
 export function formatSeconds(sec: number | null): string {
   if (sec === null || !Number.isFinite(sec)) return "—";

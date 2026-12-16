@@ -7,7 +7,6 @@ import {
   labelEvery,
   PHONE_LABELS,
   showLabel,
-  tooltipShift,
   WIDE_LABELS,
 } from "../src/lib/activity";
 import type { DashboardCounts, RangeDay } from "../src/lib/types";
@@ -74,23 +73,6 @@ describe("labelEvery / showLabel", () => {
     [1, PHONE_LABELS, [0]],
   ])("%i days, at most %i labels -> %j", (days, maxLabels, expected) => {
     expect(shown(days, maxLabels)).toEqual(expected);
-  });
-});
-
-describe("tooltipShift", () => {
-  it.each([
-    // index, days, shift: the bar's centre in the outer 20% moves the tooltip inwards
-    [0, 7, "left"],
-    [1, 7, "center"],
-    [5, 7, "center"],
-    [6, 7, "right"],
-    [3, 21, "left"],
-    [4, 21, "center"],
-    [16, 21, "center"],
-    [17, 21, "right"],
-    [0, 1, "center"],
-  ] as const)("bar %i of %i -> %s", (index, days, shift) => {
-    expect(tooltipShift(index, days)).toBe(shift);
   });
 });
 

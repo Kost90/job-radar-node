@@ -20,12 +20,14 @@ export function DashboardSkeleton() {
       {/* as tall as ActivitySection: 477px phone (2×2 tabs, 200px plot), 412px sm (240px plot; the description wraps up
           to ~900px), 403px lg (250px plot, one-line description) */}
       <Skeleton className="h-119.25 rounded-card sm:h-103 lg:h-100.75" />
-      {/* the grid of LambdasSection, cards as tall as a LambdaCard: ~440px phone, ~444px sm (the description wraps to
-          two lines), 424px lg */}
-      <div className="grid grid-cols-1 gap-3.5 sm:grid-cols-2 lg:grid-cols-[repeat(auto-fit,minmax(320px,1fr))]">
+      {/* the grid of LambdasSection. Phone: Lambda cards ~440px, AI usage 430px. sm: Lambda ~444px (the description
+          wraps to two lines), AI usage 384px (the whole row, stats in 4 columns). From lg the three share a row and
+          stretch to the tallest: 505px lg (cards ~305–330px wide, the AI legend wraps under the donut), ~444px xl */}
+      <div className="grid grid-cols-1 gap-3.5 sm:grid-cols-2 lg:grid-cols-3">
         {LAMBDA_FUNCTIONS.map((fn) => (
-          <Skeleton key={fn.key} className="h-110 rounded-card sm:h-111 lg:h-106" />
+          <Skeleton key={fn.key} className="h-110 rounded-card sm:h-111 lg:h-126.25 xl:h-111" />
         ))}
+        <Skeleton className="h-107.5 rounded-card sm:col-span-full sm:h-96 lg:col-span-1 lg:h-126.25 xl:h-111" />
       </div>
     </output>
   );

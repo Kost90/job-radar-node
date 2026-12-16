@@ -1,5 +1,13 @@
 import { describe, expect, it } from "vitest";
-import { formatCount, formatRelativeTime, formatSeconds, formatShortDate, formatUtcDateTime } from "../src/lib/utils";
+import {
+  formatCount,
+  formatPercent,
+  formatRelativeTime,
+  formatSeconds,
+  formatShortDate,
+  formatUsd,
+  formatUtcDateTime,
+} from "../src/lib/utils";
 
 describe("formatSeconds", () => {
   it.each([
@@ -14,6 +22,50 @@ describe("formatSeconds", () => {
     [43.277, "43.3 s"],
   ])("%s -> %s", (sec, expected) => {
     expect(formatSeconds(sec)).toBe(expected);
+  });
+});
+
+describe("formatUsd", () => {
+  it.each([
+    [null, "—"],
+    [Number.NaN, "—"],
+    [0, "$0"],
+    [0.00129, "$0.00129"],
+    [0.063805, "$0.0638"],
+    [0.5, "$0.5000"],
+    [1, "$1.00"],
+    [12.5, "$12.50"],
+    // the precision is picked after rounding: values just under a threshold round up to it
+    [0.999996, "$1.00"],
+    [0.99494, "$0.9949"],
+    [0.009999, "$0.0100"],
+    [0.00994, "$0.00994"],
+    // too small for 5 decimals, but not zero
+    [0.000004, "<$0.00001"],
+    [0.000005, "$0.00001"],
+  ])("%s -> %s", (usd, expected) => {
+    expect(formatUsd(usd)).toBe(expected);
+  });
+});
+
+describe("formatPercent", () => {
+  it.each([
+    [null, "—"],
+    [Number.NaN, "—"],
+    [0, "0%"],
+    [0.0042, "0.42%"],
+    [0.01, "1.0%"],
+    [0.9311, "93.1%"],
+    [1, "100.0%"],
+    // the precision is picked after rounding
+    [0.00999, "1.0%"],
+    [0.00949, "0.95%"],
+    // neither 0 nor 1, so never shown as either
+    [0.00004, "<0.01%"],
+    [0.99996, ">99.9%"],
+    [0.9994, "99.9%"],
+  ])("%s -> %s", (share, expected) => {
+    expect(formatPercent(share)).toBe(expected);
   });
 });
 

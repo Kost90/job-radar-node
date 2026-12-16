@@ -225,9 +225,11 @@
   }
 }
 
-/* chart bars grow from the baseline to their inline height, staggered so the whole row takes 650ms (--stagger = 650ms / bars) */
+/* chart bars grow from the baseline to their inline height, bar --i starting at --bar-delay + --i × --stagger
+   (BarPlot sets them: 650ms / bars for the activity chart, 500ms / bars for the AI daily spend) */
 .bar-grow {
-  animation: bar-grow 950ms var(--ease-spring) calc(var(--i, 0) * var(--stagger, 0ms)) both;
+  animation: bar-grow var(--bar-duration, 950ms) var(--ease-spring)
+    calc(var(--bar-delay, 0ms) + var(--i, 0) * var(--stagger, 0ms)) both;
 }
 
 @keyframes bar-grow {
@@ -254,6 +256,19 @@
 @keyframes ring-draw {
   from {
     stroke-dashoffset: var(--ring-len);
+  }
+}
+
+/* AI usage donut: each segment grows from nothing at the 12 o'clock start (DESIGN.md 3.2: donut segments) to its
+   inline stroke-dasharray and offset; --donut-len and --delay are inline */
+.donut-draw {
+  animation: donut-draw 1400ms var(--ease-out) var(--delay, 0ms) both;
+}
+
+@keyframes donut-draw {
+  from {
+    stroke-dasharray: 0 var(--donut-len);
+    stroke-dashoffset: 0;
   }
 }
 
@@ -287,6 +302,7 @@
   .section-enter,
   .bar-grow,
   .ring-draw,
+  .donut-draw,
   .range-seg,
   .range-mark {
     animation: none;

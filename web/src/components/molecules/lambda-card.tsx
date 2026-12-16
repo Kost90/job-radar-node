@@ -45,6 +45,9 @@ const RANGE_AFTER_MS = 300;
 const RANGE_STAGGER_MS = 140;
 const SPARK_AFTER_MS = 400;
 
+/** when the card at `index` of the Lambda row starts to fade in; the AI usage card, last in the row, uses it too */
+export const rowEnterMs = (index: number) => ENTER_MS + index * ENTER_STAGGER_MS;
+
 /**
  * One Lambda function over the selected range (DESIGN.md 1.2, 2, 6.2): health, success ring with invocations and
  * failures, cold-start and duration range bars, and the daily average duration as a sparkline. An `article`, not a
@@ -52,7 +55,7 @@ const SPARK_AFTER_MS = 400;
  */
 export function LambdaCard({ card, index }: Props) {
   const headingId = `lambda-${card.key}-heading`;
-  const enter = ENTER_MS + index * ENTER_STAGGER_MS;
+  const enter = rowEnterMs(index);
   return (
     <article
       aria-labelledby={headingId}

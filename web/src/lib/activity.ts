@@ -21,9 +21,6 @@ export type AxisTick = {
   fraction: number;
 };
 
-/** where the tooltip sits relative to its bar: shifted inwards near the plot's edges so it is never clipped */
-export type TooltipShift = "left" | "center" | "right";
-
 export type ActivityBar = {
   date: string;
   /** the selected metric on that day */
@@ -80,14 +77,6 @@ export function labelEvery(days: number, maxLabels: number): number {
 /** counted from the last day, so the newest date always has a label */
 export function showLabel(index: number, days: number, every: number): boolean {
   return (days - 1 - index) % every === 0;
-}
-
-/** the bar's centre in the left 20% of the plot -> "left", in the right 20% -> "right" (DESIGN.md 6.5) */
-export function tooltipShift(index: number, days: number): TooltipShift {
-  const centre = (index + 0.5) / days;
-  if (centre < 0.2) return "left";
-  if (centre > 0.8) return "right";
-  return "center";
 }
 
 /** everything the activity chart draws for `metric` over the days of the range */
