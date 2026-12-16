@@ -29,6 +29,9 @@ export function DashboardSkeleton() {
         ))}
         <Skeleton className="h-107.5 rounded-card sm:col-span-full sm:h-96 lg:col-span-1 lg:h-126.25 xl:h-111" />
       </div>
+      {/* RecentJobsSection: its height follows the number of jobs, and it is the last card, so nothing below jumps.
+          About the header and five rows: phone ~120px header + ~105px cards, sm+ ~80px header, 40px head + 62px rows */}
+      <Skeleton className="h-160 rounded-card sm:h-110" />
     </output>
   );
 }

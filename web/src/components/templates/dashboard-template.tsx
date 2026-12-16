@@ -8,6 +8,7 @@ import { Header } from "@/components/organisms/header";
 import { LambdasSection } from "@/components/organisms/lambdas-section";
 import { LastRunStrip } from "@/components/organisms/last-run-strip";
 import { OverviewSection } from "@/components/organisms/overview-section";
+import { RecentJobsSection } from "@/components/organisms/recent-jobs-section";
 import { useDashboard } from "@/hooks/use-dashboard";
 import { useRange } from "@/hooks/use-range";
 import { useSound } from "@/hooks/use-sound";
@@ -17,14 +18,16 @@ import type { DashboardError } from "@/lib/errors";
 import { buildKpis } from "@/lib/kpi";
 import { buildLambdaCards } from "@/lib/lambdas";
 import { selectRange } from "@/lib/range";
+import { DEFAULT_JOB_FILTER, type JobFilter } from "@/lib/recent-jobs";
 import type { ActivityMetric } from "@/lib/types";
 
 export function DashboardTemplate() {
   const [range, setRange] = useRange();
   const { muted, toggleMute, soundProps } = useSound();
   const [replayKey, setReplayKey] = useState(0);
-  // here, not in ActivitySection: the sections below are remounted on a range change or Replay, which would reset it
+  // here, not in ActivitySection / RecentJobsSection: the sections below are remounted on a range change or Replay, which would reset it
   const [activityMetric, setActivityMetric] = useState<ActivityMetric>(DEFAULT_ACTIVITY_METRIC);
+  const [jobFilter, setJobFilter] = useState<JobFilter>(DEFAULT_JOB_FILTER);
 
   const { data, error, isLoading, refetch } = useDashboard();
   // the range-dependent data (daily, sums, previous period, Lambda stats, recent jobs); totals, lastRun, skills come
@@ -72,7 +75,13 @@ export function DashboardTemplate() {
               <LambdasSection cards={lambdaCards}>
                 <AiUsageCard model={aiUsage} from={view.from} to={view.to} />
               </LambdasSection>
-              {/* TODO(owner): recent jobs (view.recentJobs) */}
+              <RecentJobsSection
+                jobs={view.recentJobs}
+                range={view.range}
+                filter={jobFilter}
+                onFilterChange={setJobFilter}
+                soundProps={soundProps}
+              />
             </>
           ) : failure ? (
             <ErrorState error={failure} onRetry={refetch} retrying={isLoading} />

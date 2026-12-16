@@ -248,9 +248,9 @@
   }
 }
 
-/* Lambda success ring: the arc draws from empty to its inline stroke-dashoffset; --ring-len and --delay are inline */
+/* Lambda success ring and job score rings (--ring-duration 1100ms): the arc draws from empty to its inline stroke-dashoffset; --ring-len and --delay are inline */
 .ring-draw {
-  animation: ring-draw 1300ms var(--ease-out) var(--delay, 0ms) both;
+  animation: ring-draw var(--ring-duration, 1300ms) var(--ease-out) var(--delay, 0ms) both;
 }
 
 @keyframes ring-draw {
@@ -295,6 +295,17 @@
   }
 }
 
+/* Recent jobs keyword bars grow from the left to their inline width (DESIGN.md 3.2); --delay is inline */
+.kw-grow {
+  animation: kw-grow 900ms var(--ease-out) var(--delay, 0ms) both;
+}
+
+@keyframes kw-grow {
+  from {
+    width: 0;
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   .live-dot,
   .kpi-enter,
@@ -304,7 +315,8 @@
   .ring-draw,
   .donut-draw,
   .range-seg,
-  .range-mark {
+  .range-mark,
+  .kw-grow {
     animation: none;
   }
 }
