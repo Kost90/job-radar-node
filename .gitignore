@@ -19,3 +19,5 @@ crawler/dist/
 # local runs: npm run crawl / crawl:score
 jobs.ndjson
 results-*.ndjson
+
+.DS_Store
