@@ -7,8 +7,8 @@
   "scripts": {
     "dev": "node --env-file-if-exists=.env --import tsx src/local.ts",
     "typecheck": "tsc --noEmit",
-    "test": "vitest run",
-    "test:watch": "vitest",
+    "test": "vitest run --dir test",
+    "test:watch": "vitest --dir test",
     "test:crawler": "go test -C crawler ./...",
     "build": "node scripts/build.mjs",
     "build:crawler": "node scripts/build-crawler.mjs",

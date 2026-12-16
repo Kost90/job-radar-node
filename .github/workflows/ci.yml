@@ -20,6 +20,26 @@ jobs:
       - run: npm test # includes the contract tests against contracts/
       - run: npm run build # fails if the bundle exceeds the 1 MB budget
 
+  web:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: web
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+      - run: npm ci
+      - run: npm run typecheck
+      - run: npm run lint
+      - run: npm test
+      - run: npm run build # static export to web/out
+      - name: Check the export
+        run: test -f out/index.html && test -f out/404.html
+
   crawler:
     runs-on: ubuntu-latest
     defaults:
