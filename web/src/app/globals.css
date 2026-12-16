@@ -195,9 +195,9 @@
     kpi-rise 750ms var(--ease-spring) calc(var(--i, 0) * 70ms) both;
 }
 
-/* sparklines draw left to right; --i is inherited from the card */
+/* sparklines draw left to right; --i is inherited from the KPI card, a Lambda card sets --spark-delay instead */
 .spark-draw {
-  animation: spark-draw 1300ms var(--ease-out) calc(250ms + var(--i, 0) * 70ms) both;
+  animation: spark-draw 1300ms var(--ease-out) var(--spark-delay, calc(250ms + var(--i, 0) * 70ms)) both;
 }
 
 @keyframes fade-in {
@@ -246,12 +246,49 @@
   }
 }
 
+/* Lambda success ring: the arc draws from empty to its inline stroke-dashoffset; --ring-len and --delay are inline */
+.ring-draw {
+  animation: ring-draw 1300ms var(--ease-out) var(--delay, 0ms) both;
+}
+
+@keyframes ring-draw {
+  from {
+    stroke-dashoffset: var(--ring-len);
+  }
+}
+
+/* Lambda range bars: the min–max segment grows from the left edge, the avg tick and last dot slide in from it;
+   --delay is set on the bar */
+.range-seg {
+  animation: range-seg 1000ms var(--ease-spring) var(--delay, 0ms) both;
+}
+
+.range-mark {
+  animation: range-mark 1000ms var(--ease-spring) var(--delay, 0ms) both;
+}
+
+@keyframes range-seg {
+  from {
+    left: 0;
+    width: 0;
+  }
+}
+
+@keyframes range-mark {
+  from {
+    left: 0;
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   .live-dot,
   .kpi-enter,
   .spark-draw,
   .section-enter,
-  .bar-grow {
+  .bar-grow,
+  .ring-draw,
+  .range-seg,
+  .range-mark {
     animation: none;
   }
 }

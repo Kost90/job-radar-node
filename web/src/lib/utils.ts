@@ -19,6 +19,14 @@ export function formatCount(n: number): string {
   return String(n);
 }
 
+/** seconds for the Lambda cards: null -> "—", 0.121 -> "121 ms", 43.277 -> "43.3 s"; 0.9996 rounds to "1.0 s", not "1000 ms" */
+export function formatSeconds(sec: number | null): string {
+  if (sec === null || !Number.isFinite(sec)) return "—";
+  const ms = Math.round(sec * 1000);
+  if (ms < 1000) return `${ms} ms`;
+  return `${sec.toFixed(1)} s`;
+}
+
 export function formatRelativeTime(iso: string, now: number = Date.now()): string {
   const min = Math.floor((now - Date.parse(iso)) / 60_000);
   if (min < 1) return "just now";

@@ -165,10 +165,14 @@ const counts = (n: number, failedBoards = 0): DashboardCounts => ({
   failedBoards,
 });
 
-const day = (date: string, c: DashboardCounts | null): RangeDay =>
-  c
-    ? { date, counts: c, usage: { inputTokens: 0, outputTokens: 0, costUsd: 0 }, hasData: true }
-    : { date, counts: counts(0), usage: { inputTokens: 0, outputTokens: 0, costUsd: 0 }, hasData: false };
+const day = (date: string, c: DashboardCounts | null): RangeDay => ({
+  date,
+  counts: c ?? counts(0),
+  usage: { inputTokens: 0, outputTokens: 0, costUsd: 0 },
+  hasData: c !== null,
+  crawler: null,
+  processor: null,
+});
 
 function view(previous: DashboardCounts | null): RangeView {
   const days = [

@@ -1,5 +1,21 @@
 import { describe, expect, it } from "vitest";
-import { formatCount, formatRelativeTime, formatShortDate, formatUtcDateTime } from "../src/lib/utils";
+import { formatCount, formatRelativeTime, formatSeconds, formatShortDate, formatUtcDateTime } from "../src/lib/utils";
+
+describe("formatSeconds", () => {
+  it.each([
+    [null, "—"],
+    [Number.NaN, "—"],
+    [0, "0 ms"],
+    [0.121, "121 ms"],
+    [0.9994, "999 ms"],
+    // rounds to 1000 ms: shown in seconds
+    [0.9996, "1.0 s"],
+    [1, "1.0 s"],
+    [43.277, "43.3 s"],
+  ])("%s -> %s", (sec, expected) => {
+    expect(formatSeconds(sec)).toBe(expected);
+  });
+});
 
 describe("formatCount", () => {
   it.each([

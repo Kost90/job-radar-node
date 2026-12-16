@@ -72,6 +72,27 @@ export const METRIC_BY_KEY = Object.fromEntries(METRICS.map((m) => [m.key, m])) 
   [K in MetricConfig["key"]]: Extract<MetricConfig, { key: K }>;
 };
 
+/**
+ * The Lambda cards, in display order (DESIGN.md 1.2: crawler sky, processor lilac). `textClass` colours the ring,
+ * range bars, sparkline and λ glyph through `currentColor`; `tintClass` is the icon tile's background.
+ */
+export const LAMBDA_FUNCTIONS = [
+  {
+    key: "crawler",
+    name: "Crawler",
+    description: "Crawls job boards and filters matches",
+    textClass: "text-chart-sky",
+    tintClass: "bg-tint-sky",
+  },
+  {
+    key: "processor",
+    name: "Processor",
+    description: "Scores matches with AI and writes them",
+    textClass: "text-chart-lilac",
+    tintClass: "bg-tint-lilac",
+  },
+] as const;
+
 /** metrics the Pipeline activity chart can show, in tab order; label and colour come from METRICS */
 export const ACTIVITY_METRICS = ["fetched", "matched", "written", "aiScored"] as const;
 export const DEFAULT_ACTIVITY_METRIC: (typeof ACTIVITY_METRICS)[number] = "matched";

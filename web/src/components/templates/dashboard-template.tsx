@@ -4,6 +4,7 @@ import { ErrorState } from "@/components/molecules/error-state";
 import { ActivitySection } from "@/components/organisms/activity-section";
 import { DashboardSkeleton } from "@/components/organisms/dashboard-skeleton";
 import { Header } from "@/components/organisms/header";
+import { LambdasSection } from "@/components/organisms/lambdas-section";
 import { LastRunStrip } from "@/components/organisms/last-run-strip";
 import { OverviewSection } from "@/components/organisms/overview-section";
 import { useDashboard } from "@/hooks/use-dashboard";
@@ -12,6 +13,7 @@ import { useSound } from "@/hooks/use-sound";
 import { DEFAULT_ACTIVITY_METRIC } from "@/lib/constants";
 import type { DashboardError } from "@/lib/errors";
 import { buildKpis } from "@/lib/kpi";
+import { buildLambdaCards } from "@/lib/lambdas";
 import { selectRange } from "@/lib/range";
 import type { ActivityMetric } from "@/lib/types";
 
@@ -23,9 +25,11 @@ export function DashboardTemplate() {
   const [activityMetric, setActivityMetric] = useState<ActivityMetric>(DEFAULT_ACTIVITY_METRIC);
 
   const { data, error, isLoading, refetch } = useDashboard();
-  // the range-dependent data (daily, sums, previous period, recent jobs); totals, lastRun, lambdas, skills come from `data`
+  // the range-dependent data (daily, sums, previous period, Lambda stats, recent jobs); totals, lastRun, skills come
+  // from `data`
   const view = useMemo(() => (data ? selectRange(data, range) : null), [data, range]);
   const kpis = useMemo(() => (view ? buildKpis(view) : null), [view]);
+  const lambdaCards = useMemo(() => (view ? buildLambdaCards(view) : null), [view]);
 
   // refetch() clears `error`; keep showing the last one while retrying so the focused "Try again" button stays mounted
   const [failure, setFailure] = useState<DashboardError | null>(null);
@@ -48,7 +52,7 @@ export function DashboardTemplate() {
         {/* keyed by replayKey and range: Replay and a range change restart the sections' animations (DESIGN.md 3.2)
             but keep focus in the header */}
         <div key={`${replayKey}-${range}`} className="flex flex-col gap-4">
-          {data && view && kpis ? (
+          {data && view && kpis && lambdaCards ? (
             <>
               <LastRunStrip lastRun={data.lastRun} />
               <OverviewSection kpis={kpis} range={view.range} hasPrevious={view.previous !== null} />
@@ -58,8 +62,10 @@ export function DashboardTemplate() {
                 onMetricChange={setActivityMetric}
                 soundProps={soundProps}
               />
-              {/* TODO(owner): sections go here, fed by `view`: AI spend (view.usage, view.days), recent jobs
-                  (view.recentJobs) */}
+              {/* TODO(owner): the AI usage card (view.usage, view.days) goes inside LambdasSection, as its child:
+                  it shares the grid with the Lambda cards (DESIGN.md 6.2) */}
+              <LambdasSection cards={lambdaCards} />
+              {/* TODO(owner): recent jobs (view.recentJobs) */}
             </>
           ) : failure ? (
             <ErrorState error={failure} onRetry={refetch} retrying={isLoading} />

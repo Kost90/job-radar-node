@@ -13,12 +13,20 @@ export type ActivityMetric = (typeof ACTIVITY_METRICS)[number];
 export type LastRun = NonNullable<DashboardV1["lastRun"]>;
 export type Usage = DashboardDay["usage"];
 
-/** one day of the selected range; a date without a `daily` entry has zero counts and `hasData: false` */
+export type LambdaKey = "crawler" | "processor";
+export type Timing = LambdaStats["coldStartSec"];
+
+/**
+ * one day of the selected range; a date without a `daily` entry has zero counts, `hasData: false` and null Lambda
+ * stats
+ */
 export type RangeDay = {
   date: string;
   counts: DashboardCounts;
   usage: Usage;
   hasData: boolean;
+  crawler: LambdaStats | null;
+  processor: LambdaStats | null;
 };
 
 /** the range-dependent part of the dashboard: the last `range` UTC days up to `generatedAt` */

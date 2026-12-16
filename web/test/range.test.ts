@@ -124,8 +124,17 @@ describe("selectRange", () => {
       counts: counts(0),
       usage: { inputTokens: 0, outputTokens: 0, costUsd: 0 },
       hasData: false,
+      crawler: null,
+      processor: null,
     });
     expect(view.days.filter((d) => d.hasData)).toHaveLength(6);
+  });
+
+  it("carries each day's Lambda stats", () => {
+    const view = selectRange(data(), 7);
+    const day1 = view.days.find((d) => d.date === "2026-12-01");
+    expect(day1?.crawler).toEqual(lambda);
+    expect(day1?.processor).toEqual(lambda);
   });
 
   it("anchors on the UTC date of generatedAt, not its local date", () => {

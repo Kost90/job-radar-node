@@ -108,6 +108,8 @@ describe("buildActivity", () => {
     counts: c ?? counts(0),
     usage: { inputTokens: 0, outputTokens: 0, costUsd: 0 },
     hasData: c !== null,
+    crawler: null,
+    processor: null,
   });
   const days = [
     day("2026-12-01", counts(4, 3000)),
