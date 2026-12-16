@@ -4,10 +4,12 @@ import { ErrorState } from "@/components/molecules/error-state";
 import { DashboardSkeleton } from "@/components/organisms/dashboard-skeleton";
 import { Header } from "@/components/organisms/header";
 import { LastRunStrip } from "@/components/organisms/last-run-strip";
+import { OverviewSection } from "@/components/organisms/overview-section";
 import { useDashboard } from "@/hooks/use-dashboard";
 import { useRange } from "@/hooks/use-range";
 import { useSound } from "@/hooks/use-sound";
 import type { DashboardError } from "@/lib/errors";
+import { buildKpis } from "@/lib/kpi";
 import { selectRange } from "@/lib/range";
 
 export function DashboardTemplate() {
@@ -18,6 +20,7 @@ export function DashboardTemplate() {
   const { data, error, isLoading, refetch } = useDashboard();
   // the range-dependent data (daily, sums, previous period, recent jobs); totals, lastRun, lambdas, skills come from `data`
   const view = useMemo(() => (data ? selectRange(data, range) : null), [data, range]);
+  const kpis = useMemo(() => (view ? buildKpis(view) : null), [view]);
 
   // refetch() clears `error`; keep showing the last one while retrying so the focused "Try again" button stays mounted
   const [failure, setFailure] = useState<DashboardError | null>(null);
@@ -40,11 +43,12 @@ export function DashboardTemplate() {
         {/* keyed by replayKey and range: Replay and a range change restart the sections' animations (DESIGN.md 3.2)
             but keep focus in the header */}
         <div key={`${replayKey}-${range}`} className="flex flex-col gap-4">
-          {data && view ? (
+          {data && view && kpis ? (
             <>
               <LastRunStrip lastRun={data.lastRun} />
-              {/* TODO(owner): sections go here, fed by `view`: KPI grid (view.counts, view.previous), activity chart
-                  (view.days), AI spend (view.usage, view.days), recent jobs (view.recentJobs) */}
+              <OverviewSection kpis={kpis} range={view.range} hasPrevious={view.previous !== null} />
+              {/* TODO(owner): sections go here, fed by `view`: activity chart (view.days), AI spend (view.usage,
+                  view.days), recent jobs (view.recentJobs) */}
             </>
           ) : failure ? (
             <ErrorState error={failure} onRetry={refetch} retrying={isLoading} />

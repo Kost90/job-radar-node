@@ -76,9 +76,14 @@ export function selectRange(data: DashboardV1, range: Range): RangeView {
     return { date, counts: day.counts, usage: day.usage, hasData: true };
   });
 
-  // the previous period is comparable only when the backend still keeps all of it. Known skew: after the midnight
-  // rebuild and before the day's run, the window's last day is still empty, so it holds one day less than `previous`
-  const previous = 2 * range <= DATA_WINDOW_DAYS ? sumCounts(windowDates(to, 2 * range).slice(0, range), byDate) : null;
+  // the previous period is comparable only when the backend still keeps all of it and was already running on its first
+  // day. A date with nothing to count has no `daily` entry (docs/dashboard.md), so a gap is a zero day; but no entry
+  // on or before the period's start means the data begins inside it (a fresh deploy), and its sum would be too low.
+  // Known skew: after the midnight rebuild and before the day's run, the window's last day is still empty, so it holds
+  // one day less than `previous`
+  const previousDates = windowDates(to, 2 * range).slice(0, range);
+  const comparable = 2 * range <= DATA_WINDOW_DAYS && data.daily.some((d) => d.date <= previousDates[0]);
+  const previous = comparable ? sumCounts(previousDates, byDate) : null;
 
   return {
     range,

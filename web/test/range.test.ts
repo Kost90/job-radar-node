@@ -161,6 +161,24 @@ describe("selectRange", () => {
   });
 
   it.each([
+    ["data starts inside the previous period (fresh deploy)", "2026-11-27", null],
+    ["data starts on the previous period's first day", "2026-11-24", counts(24 + 25 + 26 + 27 + 28 + 29 + 30)],
+    ["data starts before it", "2026-11-20", counts(24 + 25 + 26 + 27 + 28 + 29 + 30)],
+  ] as const)("7D previous when %s", (_name, firstDate, expected) => {
+    const view = selectRange(data({ daily: daily.filter((d) => d.date >= firstDate) }), 7);
+    expect(view.previous).toEqual(expected);
+  });
+
+  it("counts a gap inside the previous period as a zero day, not as missing data", () => {
+    const withGap = daily.filter((d) => d.date !== "2026-11-26");
+    expect(selectRange(data({ daily: withGap }), 7).previous).toEqual(counts(24 + 25 + 27 + 28 + 29 + 30));
+  });
+
+  it("has no previous period when there is no data at all", () => {
+    expect(selectRange(data({ daily: [] }), 7).previous).toBeNull();
+  });
+
+  it.each([
     [7, ["a", "b"]],
     [14, ["a", "b", "c"]],
     [21, ["a", "b", "c", "d"]],

@@ -30,7 +30,10 @@ export type RangeView = {
   days: RangeDay[];
   counts: DashboardCounts;
   usage: Usage;
-  /** the same sums for the `range` days before `from`; null when that period is older than the data the backend keeps */
+  /**
+   * the same sums for the `range` days before `from`; null when that period is older than the data the backend keeps
+   * or the data starts inside it
+   */
   previous: DashboardCounts | null;
   /** newest first, only jobs dated inside the window */
   recentJobs: DashboardJob[];
