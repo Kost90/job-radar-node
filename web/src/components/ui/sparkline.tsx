@@ -15,7 +15,7 @@ type Props = {
 export function Sparkline({ values, className }: Props) {
   const { line, area } = useMemo(() => sparkPaths(values, W, H), [values]);
   return (
-    <div aria-hidden="true" className={cn("spark-draw h-[34px]", className)}>
+    <div aria-hidden="true" className={cn("spark-draw h-8.5", className)}>
       <svg
         viewBox={`0 0 ${W} ${H}`}
         preserveAspectRatio="none"

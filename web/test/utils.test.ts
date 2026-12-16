@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { formatCount, formatRelativeTime, formatUtcDateTime } from "../src/lib/utils";
+import { formatCount, formatRelativeTime, formatShortDate, formatUtcDateTime } from "../src/lib/utils";
 
 describe("formatCount", () => {
   it.each([
@@ -33,5 +33,20 @@ describe("formatUtcDateTime", () => {
   it("uses UTC and 24-hour time", () => {
     expect(formatUtcDateTime("2026-12-07T07:00:39Z")).toBe("Dec 7, 07:00 UTC");
     expect(formatUtcDateTime("2026-12-07T00:05:00Z")).toBe("Dec 7, 00:05 UTC");
+  });
+});
+
+describe("formatShortDate", () => {
+  it.each([
+    ["2026-12-07", false, "Dec 7"],
+    ["2026-12-07", true, "Dec 7, 2026"],
+    ["2027-01-01", false, "Jan 1"],
+    ["2028-02-29", true, "Feb 29, 2028"],
+  ])("%s (year %j) -> %s", (date, year, expected) => {
+    expect(formatShortDate(date, { year })).toBe(expected);
+  });
+
+  it("defaults to no year", () => {
+    expect(formatShortDate("2026-12-31")).toBe("Dec 31");
   });
 });

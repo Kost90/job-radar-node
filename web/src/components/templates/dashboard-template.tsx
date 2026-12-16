@@ -1,6 +1,7 @@
 "use client";
 import { useEffect, useMemo, useState } from "react";
 import { ErrorState } from "@/components/molecules/error-state";
+import { ActivitySection } from "@/components/organisms/activity-section";
 import { DashboardSkeleton } from "@/components/organisms/dashboard-skeleton";
 import { Header } from "@/components/organisms/header";
 import { LastRunStrip } from "@/components/organisms/last-run-strip";
@@ -8,14 +9,18 @@ import { OverviewSection } from "@/components/organisms/overview-section";
 import { useDashboard } from "@/hooks/use-dashboard";
 import { useRange } from "@/hooks/use-range";
 import { useSound } from "@/hooks/use-sound";
+import { DEFAULT_ACTIVITY_METRIC } from "@/lib/constants";
 import type { DashboardError } from "@/lib/errors";
 import { buildKpis } from "@/lib/kpi";
 import { selectRange } from "@/lib/range";
+import type { ActivityMetric } from "@/lib/types";
 
 export function DashboardTemplate() {
   const [range, setRange] = useRange();
   const { muted, toggleMute, soundProps } = useSound();
   const [replayKey, setReplayKey] = useState(0);
+  // here, not in ActivitySection: the sections below are remounted on a range change or Replay, which would reset it
+  const [activityMetric, setActivityMetric] = useState<ActivityMetric>(DEFAULT_ACTIVITY_METRIC);
 
   const { data, error, isLoading, refetch } = useDashboard();
   // the range-dependent data (daily, sums, previous period, recent jobs); totals, lastRun, lambdas, skills come from `data`
@@ -47,8 +52,14 @@ export function DashboardTemplate() {
             <>
               <LastRunStrip lastRun={data.lastRun} />
               <OverviewSection kpis={kpis} range={view.range} hasPrevious={view.previous !== null} />
-              {/* TODO(owner): sections go here, fed by `view`: activity chart (view.days), AI spend (view.usage,
-                  view.days), recent jobs (view.recentJobs) */}
+              <ActivitySection
+                view={view}
+                metric={activityMetric}
+                onMetricChange={setActivityMetric}
+                soundProps={soundProps}
+              />
+              {/* TODO(owner): sections go here, fed by `view`: AI spend (view.usage, view.days), recent jobs
+                  (view.recentJobs) */}
             </>
           ) : failure ? (
             <ErrorState error={failure} onRetry={refetch} retrying={isLoading} />

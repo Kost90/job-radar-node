@@ -28,6 +28,19 @@ export function formatRelativeTime(iso: string, now: number = Date.now()): strin
   return `${Math.floor(h / 24)} d ago`;
 }
 
+/**
+ * "2026-12-07" -> "Dec 7", or "Dec 7, 2026" with `year`. The date is read as UTC midnight and printed in UTC: in the
+ * browser's own zone a date west of Greenwich would show as the day before.
+ */
+export function formatShortDate(date: string, { year = false }: { year?: boolean } = {}): string {
+  return new Date(`${date}T00:00:00Z`).toLocaleDateString("en-US", {
+    month: "short",
+    day: "numeric",
+    year: year ? "numeric" : undefined,
+    timeZone: "UTC",
+  });
+}
+
 /** "Dec 7, 07:00 UTC": fixed zone, so server and browser agree */
 export function formatUtcDateTime(iso: string): string {
   const s = new Date(iso).toLocaleString("en-US", {

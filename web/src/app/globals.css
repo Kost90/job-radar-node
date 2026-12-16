@@ -191,7 +191,7 @@
 /* KPI cards: fade in and rise with a spring, staggered by --i (DESIGN.md 3.2). `both` keeps them hidden during the delay */
 .kpi-enter {
   animation:
-    kpi-fade 500ms ease calc(var(--i, 0) * 70ms) both,
+    fade-in 500ms ease calc(var(--i, 0) * 70ms) both,
     kpi-rise 750ms var(--ease-spring) calc(var(--i, 0) * 70ms) both;
 }
 
@@ -200,7 +200,7 @@
   animation: spark-draw 1300ms var(--ease-out) calc(250ms + var(--i, 0) * 70ms) both;
 }
 
-@keyframes kpi-fade {
+@keyframes fade-in {
   from {
     opacity: 0;
   }
@@ -209,6 +209,30 @@
 @keyframes kpi-rise {
   from {
     transform: translateY(14px) scale(0.98);
+  }
+}
+
+/* section cards (activity chart, ...): fade in and rise, after the KPI cards; --delay is set per section */
+.section-enter {
+  animation:
+    fade-in 500ms ease var(--delay, 0ms) both,
+    section-rise 700ms var(--ease-spring) var(--delay, 0ms) both;
+}
+
+@keyframes section-rise {
+  from {
+    transform: translateY(14px);
+  }
+}
+
+/* chart bars grow from the baseline to their inline height, staggered so the whole row takes 650ms (--stagger = 650ms / bars) */
+.bar-grow {
+  animation: bar-grow 950ms var(--ease-spring) calc(var(--i, 0) * var(--stagger, 0ms)) both;
+}
+
+@keyframes bar-grow {
+  from {
+    height: 0;
   }
 }
 
@@ -225,7 +249,9 @@
 @media (prefers-reduced-motion: reduce) {
   .live-dot,
   .kpi-enter,
-  .spark-draw {
+  .spark-draw,
+  .section-enter,
+  .bar-grow {
     animation: none;
   }
 }

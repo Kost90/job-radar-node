@@ -65,3 +65,13 @@ export const METRICS = [
     increaseIsBad: true,
   },
 ] as const;
+
+export type MetricConfig = (typeof METRICS)[number];
+/** METRICS by key, for components that get a metric key and need its label or colour */
+export const METRIC_BY_KEY = Object.fromEntries(METRICS.map((m) => [m.key, m])) as {
+  [K in MetricConfig["key"]]: Extract<MetricConfig, { key: K }>;
+};
+
+/** metrics the Pipeline activity chart can show, in tab order; label and colour come from METRICS */
+export const ACTIVITY_METRICS = ["fetched", "matched", "written", "aiScored"] as const;
+export const DEFAULT_ACTIVITY_METRIC: (typeof ACTIVITY_METRICS)[number] = "matched";
