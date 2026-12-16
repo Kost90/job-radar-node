@@ -188,8 +188,135 @@
   }
 }
 
+/* KPI cards: fade in and rise with a spring, staggered by --i (DESIGN.md 3.2). `both` keeps them hidden during the delay */
+.kpi-enter {
+  animation:
+    fade-in 500ms ease calc(var(--i, 0) * 70ms) both,
+    kpi-rise 750ms var(--ease-spring) calc(var(--i, 0) * 70ms) both;
+}
+
+/* sparklines draw left to right; --i is inherited from the KPI card, a Lambda card sets --spark-delay instead */
+.spark-draw {
+  animation: spark-draw 1300ms var(--ease-out) var(--spark-delay, calc(250ms + var(--i, 0) * 70ms)) both;
+}
+
+@keyframes fade-in {
+  from {
+    opacity: 0;
+  }
+}
+
+@keyframes kpi-rise {
+  from {
+    transform: translateY(14px) scale(0.98);
+  }
+}
+
+/* section cards (activity chart, ...): fade in and rise, after the KPI cards; --delay is set per section */
+.section-enter {
+  animation:
+    fade-in 500ms ease var(--delay, 0ms) both,
+    section-rise 700ms var(--ease-spring) var(--delay, 0ms) both;
+}
+
+@keyframes section-rise {
+  from {
+    transform: translateY(14px);
+  }
+}
+
+/* chart bars grow from the baseline to their inline height, bar --i starting at --bar-delay + --i × --stagger
+   (BarPlot sets them: 650ms / bars for the activity chart, 500ms / bars for the AI daily spend) */
+.bar-grow {
+  animation: bar-grow var(--bar-duration, 950ms) var(--ease-spring)
+    calc(var(--bar-delay, 0ms) + var(--i, 0) * var(--stagger, 0ms)) both;
+}
+
+@keyframes bar-grow {
+  from {
+    height: 0;
+  }
+}
+
+/* -2px on the sides keeps the round line caps at x = 0 and x = 100 (they stick out 1px) after the draw ends */
+@keyframes spark-draw {
+  from {
+    clip-path: inset(-4px calc(100% + 2px) -4px -2px);
+  }
+  to {
+    clip-path: inset(-4px -2px);
+  }
+}
+
+/* Lambda success ring and job score rings (--ring-duration 1100ms): the arc draws from empty to its inline stroke-dashoffset; --ring-len and --delay are inline */
+.ring-draw {
+  animation: ring-draw var(--ring-duration, 1300ms) var(--ease-out) var(--delay, 0ms) both;
+}
+
+@keyframes ring-draw {
+  from {
+    stroke-dashoffset: var(--ring-len);
+  }
+}
+
+/* AI usage donut: each segment grows from nothing at the 12 o'clock start (DESIGN.md 3.2: donut segments) to its
+   inline stroke-dasharray and offset; --donut-len and --delay are inline */
+.donut-draw {
+  animation: donut-draw 1400ms var(--ease-out) var(--delay, 0ms) both;
+}
+
+@keyframes donut-draw {
+  from {
+    stroke-dasharray: 0 var(--donut-len);
+    stroke-dashoffset: 0;
+  }
+}
+
+/* Lambda range bars: the min–max segment grows from the left edge, the avg tick and last dot slide in from it;
+   --delay is set on the bar */
+.range-seg {
+  animation: range-seg 1000ms var(--ease-spring) var(--delay, 0ms) both;
+}
+
+.range-mark {
+  animation: range-mark 1000ms var(--ease-spring) var(--delay, 0ms) both;
+}
+
+@keyframes range-seg {
+  from {
+    left: 0;
+    width: 0;
+  }
+}
+
+@keyframes range-mark {
+  from {
+    left: 0;
+  }
+}
+
+/* Recent jobs keyword bars grow from the left to their inline width (DESIGN.md 3.2); --delay is inline */
+.kw-grow {
+  animation: kw-grow 900ms var(--ease-out) var(--delay, 0ms) both;
+}
+
+@keyframes kw-grow {
+  from {
+    width: 0;
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
-  .live-dot {
+  .live-dot,
+  .kpi-enter,
+  .spark-draw,
+  .section-enter,
+  .bar-grow,
+  .ring-draw,
+  .donut-draw,
+  .range-seg,
+  .range-mark,
+  .kw-grow {
     animation: none;
   }
 }

@@ -55,7 +55,9 @@ function sumCounts(dates: string[], byDate: Map<string, DashboardDay>): Dashboar
 /**
  * The range-dependent view of the dashboard: the last `range` UTC days ending at the date of `generatedAt`
  * (the backend moves its 21-day window on every rebuild, so the file's own date is the anchor, not the browser's).
- * `totals`, `lastRun`, `lambdas` and `skills` do not depend on the range and are read from `data` directly.
+ * `totals`, `lastRun` and `skills` do not depend on the range and are read from `data` directly. The Lambda cards
+ * follow the range too: they aggregate the per-day stats in `days` (`lib/lambdas.ts`), so the fixed 7-day
+ * `data.lambdas` is not shown.
  */
 export function selectRange(data: DashboardV1, range: Range): RangeView {
   const to = new Date(data.generatedAt).toISOString().slice(0, 10);
@@ -67,18 +69,32 @@ export function selectRange(data: DashboardV1, range: Range): RangeView {
   const usage = zeroUsage();
   const days = dates.map((date): RangeDay => {
     const day = byDate.get(date);
-    if (!day) return { date, counts: zeroCounts(), usage: zeroUsage(), hasData: false };
+    if (!day) {
+      return { date, counts: zeroCounts(), usage: zeroUsage(), hasData: false, crawler: null, processor: null };
+    }
     addCounts(counts, day.counts);
     usage.inputTokens += day.usage.inputTokens;
     usage.outputTokens += day.usage.outputTokens;
     // rounded like the backend (src/dashboard/build.ts) so float noise such as 0.30000000000000004 does not reach the page
     usage.costUsd = Math.round((usage.costUsd + day.usage.costUsd) * 1e6) / 1e6;
-    return { date, counts: day.counts, usage: day.usage, hasData: true };
+    return {
+      date,
+      counts: day.counts,
+      usage: day.usage,
+      hasData: true,
+      crawler: day.crawler,
+      processor: day.processor,
+    };
   });
 
-  // the previous period is comparable only when the backend still keeps all of it. Known skew: after the midnight
-  // rebuild and before the day's run, the window's last day is still empty, so it holds one day less than `previous`
-  const previous = 2 * range <= DATA_WINDOW_DAYS ? sumCounts(windowDates(to, 2 * range).slice(0, range), byDate) : null;
+  // the previous period is comparable only when the backend still keeps all of it and was already running on its first
+  // day. A date with nothing to count has no `daily` entry (docs/dashboard.md), so a gap is a zero day; but no entry
+  // on or before the period's start means the data begins inside it (a fresh deploy), and its sum would be too low.
+  // Known skew: after the midnight rebuild and before the day's run, the window's last day is still empty, so it holds
+  // one day less than `previous`
+  const previousDates = windowDates(to, 2 * range).slice(0, range);
+  const comparable = 2 * range <= DATA_WINDOW_DAYS && data.daily.some((d) => d.date <= previousDates[0]);
+  const previous = comparable ? sumCounts(previousDates, byDate) : null;
 
   return {
     range,

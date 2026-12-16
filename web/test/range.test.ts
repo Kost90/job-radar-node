@@ -124,8 +124,17 @@ describe("selectRange", () => {
       counts: counts(0),
       usage: { inputTokens: 0, outputTokens: 0, costUsd: 0 },
       hasData: false,
+      crawler: null,
+      processor: null,
     });
     expect(view.days.filter((d) => d.hasData)).toHaveLength(6);
+  });
+
+  it("carries each day's Lambda stats", () => {
+    const view = selectRange(data(), 7);
+    const day1 = view.days.find((d) => d.date === "2026-12-01");
+    expect(day1?.crawler).toEqual(lambda);
+    expect(day1?.processor).toEqual(lambda);
   });
 
   it("anchors on the UTC date of generatedAt, not its local date", () => {
@@ -158,6 +167,24 @@ describe("selectRange", () => {
     expect(selectRange(data(), 7).previous).toEqual(counts(24 + 25 + 26 + 27 + 28 + 29 + 30));
     expect(selectRange(data(), 14).previous).toBeNull();
     expect(selectRange(data(), 21).previous).toBeNull();
+  });
+
+  it.each([
+    ["data starts inside the previous period (fresh deploy)", "2026-11-27", null],
+    ["data starts on the previous period's first day", "2026-11-24", counts(24 + 25 + 26 + 27 + 28 + 29 + 30)],
+    ["data starts before it", "2026-11-20", counts(24 + 25 + 26 + 27 + 28 + 29 + 30)],
+  ] as const)("7D previous when %s", (_name, firstDate, expected) => {
+    const view = selectRange(data({ daily: daily.filter((d) => d.date >= firstDate) }), 7);
+    expect(view.previous).toEqual(expected);
+  });
+
+  it("counts a gap inside the previous period as a zero day, not as missing data", () => {
+    const withGap = daily.filter((d) => d.date !== "2026-11-26");
+    expect(selectRange(data({ daily: withGap }), 7).previous).toEqual(counts(24 + 25 + 27 + 28 + 29 + 30));
+  });
+
+  it("has no previous period when there is no data at all", () => {
+    expect(selectRange(data({ daily: [] }), 7).previous).toBeNull();
   });
 
   it.each([
