@@ -6,7 +6,6 @@ import { formatCount } from "@/lib/utils";
 
 type Props = {
   item: KpiItem;
-  /** position in the grid: staggers the entrance and the sparkline (DESIGN.md 3.2) */
   index: number;
 };
 
@@ -16,10 +15,7 @@ function deltaLabel({ text, tone }: KpiItem["delta"]): string {
   return `${text.replace("↑", "Up").replace("↓", "Down")} vs previous period`;
 }
 
-/**
- * One KPI tile. Phone: the delta sits under the sparkline with "vs prev." and the hint is hidden; sm+: delta top right
- * (as in the design reference). Both delta badges are visual only: a screen reader gets one sr-only sentence instead.
- */
+/** Both delta badges are visual only: a screen reader gets one sr-only sentence instead. */
 export function KpiCard({ item, index }: Props) {
   const exact = item.value.toLocaleString("en-US");
   return (

@@ -4,7 +4,7 @@ variable "region" {
 }
 
 variable "name" {
-  description = "Prefix for every resource name. Change it to stand up a second copy (step 9)."
+  description = "Prefix for every resource name. Change it to stand up a second copy."
   type        = string
   default     = "job-radar"
 }
@@ -101,7 +101,7 @@ variable "schedule_timezone" {
 
 variable "schedule_enabled" {
   type    = bool
-  default = false
+  default = true
 }
 
 variable "enable_ai_and_telegram" {

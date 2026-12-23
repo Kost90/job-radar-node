@@ -53,11 +53,8 @@ function sumCounts(dates: string[], byDate: Map<string, DashboardDay>): Dashboar
 }
 
 /**
- * The range-dependent view of the dashboard: the last `range` UTC days ending at the date of `generatedAt`
- * (the backend moves its 21-day window on every rebuild, so the file's own date is the anchor, not the browser's).
- * `totals`, `lastRun` and `skills` do not depend on the range and are read from `data` directly. The Lambda cards
- * follow the range too: they aggregate the per-day stats in `days` (`lib/lambdas.ts`), so the fixed 7-day
- * `data.lambdas` is not shown.
+ * The last `range` UTC days ending at the date of `generatedAt`, not the browser's: the backend moves its window on every
+ * rebuild.
  */
 export function selectRange(data: DashboardV1, range: Range): RangeView {
   const to = new Date(data.generatedAt).toISOString().slice(0, 10);
@@ -87,11 +84,9 @@ export function selectRange(data: DashboardV1, range: Range): RangeView {
     };
   });
 
-  // the previous period is comparable only when the backend still keeps all of it and was already running on its first
-  // day. A date with nothing to count has no `daily` entry (docs/dashboard.md), so a gap is a zero day; but no entry
-  // on or before the period's start means the data begins inside it (a fresh deploy), and its sum would be too low.
-  // Known skew: after the midnight rebuild and before the day's run, the window's last day is still empty, so it holds
-  // one day less than `previous`
+  // The previous period is comparable only when the backend still keeps all of it and was already running on its first
+  // day. A gap in `daily` is a zero day, but no entry on or before the period's start means the data begins inside it.
+  // Known skew: between the midnight rebuild and the day's run, the window's last day is still empty.
   const previousDates = windowDates(to, 2 * range).slice(0, range);
   const comparable = 2 * range <= DATA_WINDOW_DAYS && data.daily.some((d) => d.date <= previousDates[0]);
   const previous = comparable ? sumCounts(previousDates, byDate) : null;

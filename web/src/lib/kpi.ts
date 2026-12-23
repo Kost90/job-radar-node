@@ -7,9 +7,7 @@ export type DeltaTone = "success" | "danger" | "neutral";
 /** change against the previous period, ready to show: "↑ 12.4%", "↓ 3.0%" or "—" */
 export type Delta = { text: string; tone: DeltaTone };
 
-/** one KPI card: the metric's static config plus its numbers for the selected range */
 export type KpiItem = (typeof METRICS)[number] & {
-  /** sum over the range */
   value: number;
   delta: Delta;
   /** one value per day of the range, oldest first (days without data are 0) */
@@ -21,11 +19,9 @@ export type SparkPaths = { line: string; area: string };
 const NO_DELTA: Delta = { text: "—", tone: "neutral" };
 
 /**
- * Change of `current` against `previous` for the delta badge.
  * - `previous` null (no comparable period, see `selectRange`) or both 0 -> "—"
  * - `previous` 0 and `current` above it: no percentage from zero, so the absolute increase, "↑ +4"
- * - otherwise "↑ 12.4%" / "↓ 3.0%", rounded first: a change that rounds to 0.0% shows as "↑ 0.0%", i.e. no change
- * - tone: an increase is good unless `increaseIsBad` (failed boards), where a decrease or no change is good
+ * - otherwise "↑ 12.4%" / "↓ 3.0%"; a change that rounds to 0.0% counts as no change
  */
 export function computeDelta(current: number, previous: number | null, increaseIsBad: boolean): Delta {
   if (previous === null || (previous === 0 && current === 0)) return NO_DELTA;
@@ -41,12 +37,8 @@ export function computeDelta(current: number, previous: number | null, increaseI
 const fmt = (n: number) => n.toFixed(2);
 
 /**
- * Smooth SVG paths for a sparkline in a `w` x `h` viewBox (DESIGN.md 2: sparkline).
- * - the series is scaled to its own min..max: the line shows the shape, not the absolute level
- * - `pad` keeps the 2px stroke off the top and bottom edges; a flat series sits in the middle
- * - each segment is a cubic Bézier with both control points at the horizontal midpoint: horizontal tangents at every
- *   point, so the curve is smooth and never overshoots past min or max
- * - `area` is the line closed along the bottom edge, for the 12% fill under it
+ * Scaled to the series' own min..max: the line shows the shape, not the absolute level. Both control points sit at the
+ * horizontal midpoint, so the curve is smooth and never overshoots; `pad` keeps the stroke off the edges.
  */
 export function sparkPaths(values: number[], w = 100, h = 32, pad = 3): SparkPaths {
   // a path needs two points: no data is a flat zero line, a single day a flat line at that value
@@ -69,10 +61,6 @@ export function sparkPaths(values: number[], w = 100, h = 32, pad = 3): SparkPat
   return { line, area: `${line} L${w} ${h} L0 ${h} Z` };
 }
 
-/**
- * One KPI card per METRICS entry, in that order: the sum over the range, the daily series for the sparkline
- * (`view.days` has every day of the range, missing ones as 0) and the delta against the previous period.
- */
 export function buildKpis(view: RangeView): KpiItem[] {
   return METRICS.map((m) => {
     const value = view.counts[m.key];

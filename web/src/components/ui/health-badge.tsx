@@ -20,7 +20,6 @@ const healthBadgeVariants = cva(
 
 type Props = Omit<ComponentProps<"span">, "children"> & { health: LambdaHealth };
 
-/** "Healthy" / "Degraded" / "Failing" / "No runs" on its semantic pair (DESIGN.md 1.1, 5) */
 export function HealthBadge({ health, className, ...props }: Props) {
   return (
     <span className={cn(healthBadgeVariants({ tone: health.tone }), className)} {...props}>

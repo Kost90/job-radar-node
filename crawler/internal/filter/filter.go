@@ -1,4 +1,4 @@
-// Package filter decides which postings are worth a closer look. It ports src/filter.ts.
+// Package filter decides which postings are worth a closer look.
 package filter
 
 import (
@@ -82,9 +82,8 @@ func has(text string, words []string) []string {
 	return hits
 }
 
-// containsWord reports whether word occurs in text not glued to an ASCII letter or digit.
-// It replaces the lookarounds (?<![a-z0-9])word(?![a-z0-9]) of the Node filter, which RE2 does not have,
-// so keywords such as "node.js" and "back-end" still match.
+// containsWord reports whether word occurs in text not glued to an ASCII letter or digit. It scans by hand
+// because RE2 has no lookarounds: (?<![a-z0-9])word(?![a-z0-9]) does not compile in Go.
 func containsWord(text, word string) bool {
 	if word == "" {
 		return false

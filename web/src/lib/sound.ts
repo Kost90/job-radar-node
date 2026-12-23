@@ -1,4 +1,4 @@
-// Web Audio sounds, no files (DESIGN.md 4). Pure module: no React. Safe to import on the server.
+// Web Audio sounds, no files. Safe to import on the server.
 
 export type SoundKind = "hover" | "click" | "replay";
 

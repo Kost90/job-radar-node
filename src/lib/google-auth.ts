@@ -51,10 +51,7 @@ export function googleTokenProvider(key: ServiceAccountKey, scope: string, fetch
   };
 }
 
-/**
- * Like googleTokenProvider, but reads the key on every call (the caller caches it, e.g. Powertools)
- * and rebuilds the provider when the key changes, so a rotated key needs no redeploy.
- */
+/** Rebuilds the provider when the key changes, so a rotated key needs no redeploy. The caller caches the key. */
 export function rotatingTokenProvider(
   readKey: () => Promise<string>,
   scope: string,
@@ -65,7 +62,6 @@ export function rotatingTokenProvider(
   return async function getToken() {
     const raw = await readKey();
     if (current?.raw !== raw) {
-      // first call or the key was rotated: new provider, new token cache
       current = {
         raw,
         getToken: googleTokenProvider(parseServiceAccountKey(raw), scope, fetchFn),

@@ -2,8 +2,7 @@
   "name": "job-radar-node",
   "version": "0.1.0",
   "private": true,
-  "description": "",
-  "main": "index.js",
+  "description": "Daily serverless job radar: Go crawler, Node.js processor with Claude scoring, public Next.js dashboard, on AWS Lambda with Terraform",
   "scripts": {
     "dev": "node --env-file-if-exists=.env --import tsx src/local.ts",
     "typecheck": "tsc --noEmit",
@@ -20,9 +19,18 @@
     "crawl:score": "npm run crawl && npm run dev -- --input jobs.ndjson --dry-run",
     "dashboard": "node --env-file-if-exists=.env --import tsx src/dashboard/local.ts"
   },
-  "keywords": [],
-  "author": "",
-  "license": "ISC",
+  "keywords": [
+    "aws-lambda",
+    "serverless",
+    "sqs",
+    "dynamodb",
+    "terraform",
+    "golang",
+    "typescript",
+    "claude"
+  ],
+  "author": "Kostiantyn Dontsov",
+  "license": "MIT",
   "type": "module",
   "engines": {
     "node": ">=24"

@@ -1,4 +1,4 @@
-// Package crawl fetches every configured board, a few at a time. It ports src/crawl.ts.
+// Package crawl fetches every configured board, a few at a time.
 package crawl
 
 import (

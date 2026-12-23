@@ -35,16 +35,15 @@ const DAY_MS = 24 * 60 * 60 * 1000;
 const MAX_ATTEMPTS = 2;
 
 /**
- * docs/dashboard.md "Rules for building the JSON", steps 1–5. Of the `DAY` rows only today's and yesterday's
- * (UTC) are recomputed; older ones are final. On a conflicting upload the whole rebuild runs once more; a second
- * conflict throws and Lambda's async retry tries again later.
+ * Only today's and yesterday's (UTC) `DAY` rows are recomputed; older ones are final. On a conflicting upload the whole
+ * rebuild runs once more; a second conflict throws and Lambda's async retry tries again later.
  */
 export async function rebuild(deps: RebuildDeps): Promise<RebuildResult> {
   const { store, objects, now = () => new Date() } = deps;
   let recounted = 0;
   for (let attempt = 1; ; attempt++) {
     const at = now();
-    // 1. the ETag first: anything uploaded after this point makes the upload below fail, never lose data
+    // the ETag first: anything uploaded after this point makes the upload below fail, never lose data
     const etag = objects ? await objects.etag() : undefined;
     const dates = [new Date(at.getTime() - DAY_MS), at].map((d) => d.toISOString().slice(0, 10));
     const [runs, jobs, stored, recent, readTotal, storedLastRun] = await Promise.all([
@@ -68,13 +67,12 @@ export async function rebuild(deps: RebuildDeps): Promise<RebuildResult> {
     const older = stored.filter((d) => d.date < (dates[0] as string));
     const byDate = new Map([...older, ...recent].map((d) => [d.date, d]));
 
-    // 2. recompute from the source rows; a row is written only when it differs from the stored one (a write is ~2 WCU)
+    // a row is written only when it differs from the stored one (a write is ~2 WCU)
     const changed: DayRow[] = [];
     const removed: string[] = [];
     for (const date of dates) {
       const day = buildDay(date, runs);
       if (isDeepStrictEqual(byDate.get(date), day)) continue;
-      // the recomputed rows win
       if (day) {
         changed.push(day);
         byDate.set(date, day);
@@ -100,7 +98,6 @@ export async function rebuild(deps: RebuildDeps): Promise<RebuildResult> {
       ]);
     }
 
-    // 3., 4. the page's document
     const doc = buildDashboard({ total, lastRun: lastRun.show, lambdas, days: [...byDate.values()], jobs, now: at });
     const result = {
       doc,
@@ -117,7 +114,6 @@ export async function rebuild(deps: RebuildDeps): Promise<RebuildResult> {
     };
     if (!objects) return result;
 
-    // 5. conditional upload
     try {
       await objects.put(JSON.stringify(doc), etag);
       return result;

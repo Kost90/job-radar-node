@@ -9,16 +9,11 @@ import { cn, formatCount, formatShortDate } from "@/lib/utils";
 type Props = {
   chart: ActivityChartData;
   metric: ActivityMetric;
-  /** index of the bar under the pointer (or last tapped), null for none */
   hovered: number | null;
   onHover: (index: number | null) => void;
 };
 
-/**
- * Bar chart of one metric per day (DESIGN.md 2, 3.2, 6.2): a y-axis with 4 steps around the shared BarPlot, date
- * labels (about 4 on a phone, 7 from sm up) and a tooltip with the whole day for the hovered or tapped bar.
- * Visual only (aria-hidden): the section renders the same numbers as a table for screen readers.
- */
+/** Visual only (aria-hidden): the section renders the same numbers as a table for screen readers. */
 export function ActivityChart({ chart, metric, hovered, onHover }: Props) {
   const { bars, ticks } = chart;
   const { gap } = barDensity(bars.length);
@@ -64,8 +59,7 @@ export function ActivityChart({ chart, metric, hovered, onHover }: Props) {
       </BarPlot>
 
       <div className={cn("ml-8.5 flex sm:ml-10", gap)}>
-        {/* a label is often wider than its column (21 days on a phone): centred by position, since text-align would
-            start-align text that overflows */}
+        {/* centred by position: a label is often wider than its column, and text-align would start-align text that overflows */}
         {bars.map((bar) => (
           <div key={bar.date} className="relative h-4 min-w-0 flex-1">
             <span

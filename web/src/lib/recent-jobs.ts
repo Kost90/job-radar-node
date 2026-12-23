@@ -1,10 +1,9 @@
 import type { DashboardJob, Recommendation } from "./types";
 import { formatShortDate } from "./utils";
 
-/** circumference of the small AI score ring in a job row (r 11, DESIGN.md 3.2: table score rings) */
+/** circumference of the small AI score ring (r 11) */
 export const JOB_RING_LEN = 2 * Math.PI * 11;
 
-/** filter tabs of the Recent jobs card, in display order */
 export const JOB_FILTERS = ["all", "apply_as_is", "tailor_resume", "skip"] as const;
 export type JobFilter = (typeof JOB_FILTERS)[number];
 export const DEFAULT_JOB_FILTER: JobFilter = "all";
@@ -18,10 +17,7 @@ const TAB_LABELS: Record<JobFilter, string> = {
 
 export type PillTone = "success" | "warning" | "danger" | "neutral";
 
-/**
- * the recommendation pill (DESIGN.md 1.2: apply_as_is → success, tailor_resume → warning, skip → danger); `none` is
- * a job written without an AI score (over the daily LLM budget, or the scorer failed)
- */
+/** `none`: written without an AI score (over the daily LLM budget, or the scorer failed) */
 export const RECOMMENDATION_STYLES: Record<Recommendation | "none", { label: string; tone: PillTone }> = {
   apply_as_is: { label: "Apply as is", tone: "success" },
   tailor_resume: { label: "Tailor résumé", tone: "warning" },
@@ -29,7 +25,7 @@ export const RECOMMENDATION_STYLES: Record<Recommendation | "none", { label: str
   none: { label: "Not scored", tone: "neutral" },
 };
 
-/** colour of the AI score ring (DESIGN.md 1.2: >= 75 green, >= 55 orange, otherwise pink); literal for Tailwind */
+/** literal classes, so Tailwind sees them */
 export function scoreRingClass(score: number): string {
   if (score >= 75) return "text-chart-green";
   if (score >= 55) return "text-chart-orange";
@@ -52,7 +48,6 @@ export type JobRow = {
   company: string;
   /** may be empty: some boards give none */
   location: string;
-  /** "Dec 7" */
   date: string;
   source: DashboardJob["source"];
   keywordScore: number;
@@ -95,10 +90,7 @@ function toRow(job: DashboardJob, index: number): JobRow {
   };
 }
 
-/**
- * The Recent jobs card for the range's jobs (`view.recentJobs`, newest first) and the selected filter tab. A job
- * without a recommendation counts only under "All".
- */
+/** A job without a recommendation counts only under "All". */
 export function buildRecentJobs(jobs: DashboardJob[], filter: JobFilter): RecentJobs {
   const count = (key: JobFilter) =>
     key === "all" ? jobs.length : jobs.filter((job) => job.recommendation === key).length;

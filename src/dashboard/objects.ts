@@ -1,14 +1,12 @@
 import { HeadObjectCommand, PutObjectCommand, type S3Client } from '@aws-sdk/client-s3';
 
-/** Where data/dashboard.json is published. The ETag makes the write conditional: two rebuilds never interleave. */
+/** The ETag makes the write conditional, so two rebuilds never interleave. */
 export interface DashboardObjects {
-  /** The current ETag, or undefined before the first upload. */
   etag(): Promise<string | undefined>;
   /** Writes only if the object is still at `etag` (or still absent): otherwise a ConflictError. */
   put(body: string, etag: string | undefined): Promise<void>;
 }
 
-/** Another rebuild uploaded since this one read the ETag. */
 export class ConflictError extends Error {
   constructor(message: string) {
     super(message);
@@ -23,7 +21,7 @@ export function s3Objects(opts: {
   client: Pick<S3Client, 'send'>;
   bucket: string;
   key: string;
-  /** browsers and CloudFront keep the file this long (docs/dashboard.md) */
+  /** browsers and CloudFront keep the file this long */
   cacheControl?: string;
   timeoutMs?: number;
 }): DashboardObjects {

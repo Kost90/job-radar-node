@@ -12,7 +12,6 @@ import type { DashboardJob, Range } from "@/lib/types";
 import { cn } from "@/lib/utils";
 
 type Props = {
-  /** the range's jobs, newest first (`view.recentJobs`) */
   jobs: DashboardJob[];
   range: Range;
   /** the selected tab; kept by the template so it survives a range change or Replay */
@@ -21,11 +20,6 @@ type Props = {
   soundProps: ReturnType<typeof useSound>["soundProps"];
 };
 
-/**
- * Animation start times (ms) relative to page load, Replay or a range change. The card fades in after the Lambda row
- * (two Lambda cards and the AI usage card); keyword bars and score rings draw a little after it, 60ms apart per row
- * (DESIGN.md 3.2: table score rings / keyword bars).
- */
 const ENTER_MS = rowEnterMs(LAMBDA_FUNCTIONS.length + 1);
 const MARKS_AFTER_MS = 200;
 const ROW_STAGGER_MS = 60;
@@ -35,11 +29,6 @@ function EmptyLine({ children }: { children: string }) {
   return <p className="border-t px-4 py-6 text-center text-[13px] text-muted-foreground sm:px-6">{children}</p>;
 }
 
-/**
- * "Recent jobs" card (DESIGN.md 2: data table, 6.2, 6.3): the range's newest matches with keyword and AI scores and the
- * AI recommendation, filtered by recommendation. A row opens to the AI advice, matched skills and a link to the
- * posting. A table from sm (no Location column below lg), a card list on a phone.
- */
 export function RecentJobsSection({ jobs, range, filter, onFilterChange, soundProps }: Props) {
   const [openId, setOpenId] = useState<string | null>(null);
   const model = useMemo(() => buildRecentJobs(jobs, filter), [jobs, filter]);
@@ -94,7 +83,7 @@ export function RecentJobsSection({ jobs, range, filter, onFilterChange, soundPr
 
       {model.rows.length > 0 && (
         <>
-          {/* sm and up: the table; scrolls sideways on a narrow desktop (min-width 820px from lg) */}
+          {/* sm and up: a table that scrolls sideways on a narrow desktop */}
           <div className="hidden overflow-x-auto sm:block">
             <div className="lg:min-w-205">
               <div
@@ -127,7 +116,7 @@ export function RecentJobsSection({ jobs, range, filter, onFilterChange, soundPr
             </div>
           </div>
 
-          {/* phone: a card per job (DESIGN.md 6.3) */}
+          {/* phone: a card per job */}
           <ul aria-label="Recent jobs" className="sm:hidden">
             {model.rows.map((row, i) => (
               <JobCard

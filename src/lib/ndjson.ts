@@ -1,10 +1,7 @@
 import { readFile } from 'node:fs/promises';
 import type { SqsRecord } from '../contracts.ts';
 
-/**
- * Local runs read what the Go crawler prints with -print: one job-matched message per line,
- * from --input <file> or from stdin. Each line becomes a fake SQS record.
- */
+/** Local runs: one job-matched message per line, from --input <file> or stdin, each as a fake SQS record. */
 export async function readRecords(argv: string[]): Promise<SqsRecord[]> {
   const i = argv.indexOf('--input');
   const file = i >= 0 ? argv[i + 1] : undefined;

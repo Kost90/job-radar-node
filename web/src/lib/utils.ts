@@ -20,9 +20,8 @@ export function formatCount(n: number): string {
 }
 
 /**
- * dollars with enough decimals for a few cents a day (design's fUsd): null -> "—", 0 -> "$0", 0.00129 -> "$0.00129",
- * 0.0638 -> "$0.0638", 12.5 -> "$12.50". The precision is picked after rounding, like formatSeconds: 0.999996 is
- * "$1.00", not "$1.0000", and 0.009999 is "$0.0100". A cost too small for 5 decimals is "<$0.00001", never "$0.00000"
+ * null -> "—", 0 -> "$0", 0.00129 -> "$0.00129", 12.5 -> "$12.50". The precision is picked after rounding: 0.999996 is
+ * "$1.00", not "$1.0000". A cost too small for 5 decimals is "<$0.00001", never "$0.00000"
  */
 export function formatUsd(usd: number | null): string {
   if (usd === null || !Number.isFinite(usd)) return "—";

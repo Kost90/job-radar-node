@@ -3,9 +3,8 @@ import * as z from 'zod/mini';
 import type { Fn, RunPatch } from './rows.ts';
 
 /**
- * CloudWatch Logs subscription filters deliver `{"awslogs":{"data":"<base64 gzip JSON>"}}`. Each log event's
- * message is one line the function wrote: JSON in both functions (log_format = "JSON").
- * Lines are matched by their summary message and parsed; their content is never logged.
+ * Log events arrive as `{"awslogs":{"data":"<base64 gzip JSON>"}}`, one JSON line per event.
+ * Their content is never logged.
  */
 
 const EnvelopeSchema = z.object({
@@ -58,7 +57,6 @@ const ProcessorLineSchema = z.object({
   byRun: z.optional(z.array(z.object({ runId: nonEmpty, written: count, aiScored: count }))),
 });
 
-/** Lambda's system log in JSON format. */
 const ReportSchema = z.object({
   type: z.literal('platform.report'),
   record: z.object({

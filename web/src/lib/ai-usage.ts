@@ -1,8 +1,8 @@
 import type { DashboardV1, RangeView, Usage } from "./types";
 
-/** circumference of the token donut (r 48, DESIGN.md 2: donut) */
+/** circumference of the token donut (r 48) */
 export const DONUT_LEN = 2 * Math.PI * 48;
-/** gap between the two donut segments, taken from the end of each (DESIGN.md 2: 2px gap) */
+/** gap between the two donut segments, taken from the end of each */
 export const DONUT_GAP = 2;
 
 /** one arc of the donut: `stroke-dasharray: length DONUT_LEN` and `stroke-dashoffset: offset` */
@@ -10,9 +10,7 @@ export type DonutSegment = { length: number; offset: number };
 
 export type SpendBar = {
   date: string;
-  /** the day's tokens and cost, for the tooltip */
   usage: Usage;
-  /** jobs scored by the AI that day */
   aiScored: number;
   /** false for a day without a `daily` entry (no run) */
   hasData: boolean;
@@ -29,7 +27,6 @@ export type AiUsageCard = {
   outputShare: number | null;
   /** null without tokens */
   donut: { input: DonutSegment; output: DonutSegment } | null;
-  /** spend over the range */
   costUsd: number;
   /** spend over the range / jobs AI-scored in it; null when no job was scored */
   perScoredJobUsd: number | null;
@@ -54,7 +51,7 @@ export function donutSegments(inputShare: number): { input: DonutSegment; output
   };
 }
 
-/** everything the AI usage card shows for the selected range; `ai` is `data.ai`, which does not follow the range */
+/** `ai` is `data.ai`, which does not follow the selected range */
 export function buildAiUsage(view: RangeView, ai: DashboardV1["ai"], hasLastRun: boolean): AiUsageCard {
   const { inputTokens, outputTokens, costUsd } = view.usage;
   const totalTokens = inputTokens + outputTokens;

@@ -5,9 +5,7 @@ import { cn } from "@/lib/utils";
 type Props = {
   /** input and output arcs; null draws only the track (no tokens in the range) */
   segments: { input: DonutSegment; output: DonutSegment } | null;
-  /** the text in the centre, e.g. "12K" */
   label: string;
-  /** when the arcs start drawing (DESIGN.md 3.2: donut segments) */
   delayMs?: number;
   className?: string;
 };
@@ -17,10 +15,7 @@ const ARCS = [
   { key: "output", className: "stroke-chart-pink" },
 ] as const;
 
-/**
- * 120px token donut (DESIGN.md 1.2, 2: donut): r 48, stroke 14, butt caps, input purple then output pink from 12
- * o'clock, total in the centre. Decorative: the card's legend gives screen readers the numbers.
- */
+/** Decorative: the card's legend gives screen readers the numbers. */
 export function TokenDonut({ segments, label, delayMs = 0, className }: Props) {
   return (
     <div aria-hidden="true" className={cn("relative size-30 shrink-0", className)}>

@@ -1,9 +1,8 @@
 import * as z from 'zod/mini';
 
-// The resume as structured data. Only what matters for matching a job:
-// no name, email or phone.
 const list = z.array(z.string());
 
+// No name, email or phone: the resume is sent to the LLM.
 export const ResumeSchema = z.object({
   headline: z.string(),
   summary: z.string(),

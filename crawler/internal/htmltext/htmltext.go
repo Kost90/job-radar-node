@@ -1,5 +1,4 @@
 // Package htmltext turns ATS job descriptions (HTML, sometimes entity-escaped) into plain text.
-// It ports src/lib/html.ts; whitespace follows JavaScript's \s and trim() so both give the same text.
 package htmltext
 
 import (

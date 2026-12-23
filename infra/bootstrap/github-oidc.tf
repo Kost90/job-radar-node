@@ -46,8 +46,6 @@ resource "aws_iam_openid_connect_provider" "github" {
   # no thumbprint_list: for GitHub, IAM validates the certificate against its own trusted CAs
 }
 
-# ---- trust policies: who may assume each role ----
-
 data "aws_iam_policy_document" "trust_plan" {
   statement {
     actions = ["sts:AssumeRoleWithWebIdentity"]
@@ -110,7 +108,7 @@ resource "aws_iam_role" "github_apply" {
   max_session_duration = 3600
 }
 
-# ---- plan: read-only, never writes, not even the state lock (plan runs with -lock=false) ----
+# Plan role: read-only, not even the state lock (plan runs with -lock=false).
 
 data "aws_iam_policy_document" "plan" {
   statement {
@@ -186,7 +184,7 @@ resource "aws_iam_role_policy" "github_plan" {
   policy = data.aws_iam_policy_document.plan.json
 }
 
-# ---- apply: everything infra/ creates, limited to the project prefix ----
+# Apply role: everything infra/ creates, limited to the project prefix.
 
 data "aws_iam_policy_document" "apply" {
   statement {

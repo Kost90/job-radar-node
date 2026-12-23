@@ -3,7 +3,6 @@ import type { Job } from './contracts.ts';
 import type { FetchFn } from './lib/http.ts';
 import type { AiVerdict } from './scoring.ts';
 
-/** A job from the queue: the crawler's keyword score, and the LLM's verdict once it has one. */
 export type ScoredJob = { job: Job; score: number; reasons: string[]; ai?: AiVerdict };
 
 export interface JobSink {
@@ -40,7 +39,7 @@ export function toRow({ job, score, ai }: ScoredJob, now: Date): (string | numbe
     score,
     job.url,
     job.source,
-    ai?.score ?? '', // empty = not scored (LLM off, failed or over the per-run limit)
+    ai?.score ?? '', // empty = not scored (LLM off, failed or over the daily limit)
     ai?.recommendation ?? '',
     ai?.advice ?? '',
     ai?.gaps.join('; ') ?? '',

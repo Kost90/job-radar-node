@@ -29,7 +29,7 @@ func main() {
 	logger := slog.New(slog.NewJSONHandler(os.Stdout, &slog.HandlerOptions{Level: slog.LevelInfo})).
 		With("service", "job-radar-crawler")
 
-	// ---- init phase: once per execution environment; a misconfiguration fails the cold start ----
+	// init runs once per execution environment; a misconfiguration fails the cold start
 	fail := func(msg string, err error) {
 		logger.Error(msg, "error", err.Error())
 		os.Exit(1)
@@ -60,7 +60,6 @@ func main() {
 		Concurrency: crawl.DefaultConcurrency,
 	}
 
-	// ---- invoke phase ----
 	lambda.Start(func(ctx context.Context, payload json.RawMessage) (contract.CrawlerResponse, error) {
 		runID := "local"
 		if lc, ok := lambdacontext.FromContext(ctx); ok {

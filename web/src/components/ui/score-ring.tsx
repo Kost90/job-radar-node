@@ -5,19 +5,13 @@ import { cn } from "@/lib/utils";
 type Props = {
   /** stroke-dashoffset: JOB_RING_LEN for an empty ring, 0 for a full one */
   offset: number;
-  /** colour of the arc, e.g. `text-chart-green`, and the size, e.g. `size-7` */
   className?: string;
-  /** when the arc starts drawing (DESIGN.md 3.2: table score rings) */
   delayMs?: number;
 };
 
-/** DESIGN.md 3.2: table score rings draw for 1100ms */
 const DRAW_MS = 1100;
 
-/**
- * The small AI score ring of a job row (r 11, stroke 4, round caps, starts at 12 o'clock). Decorative: the row shows
- * the score as text next to it.
- */
+/** Decorative: the row shows the score as text next to it. */
 export function ScoreRing({ offset, className, delayMs = 0 }: Props) {
   return (
     <svg

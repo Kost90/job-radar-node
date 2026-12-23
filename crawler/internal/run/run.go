@@ -1,5 +1,4 @@
 // Package run is one crawler invocation: crawl → filter → dedup → sort → publish.
-// It is the Go half of what runPipeline() did in the single Node function.
 package run
 
 import (

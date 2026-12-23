@@ -12,7 +12,6 @@ export const makeJob = (overrides: Partial<Job> = {}): Job => ({
   ...overrides,
 });
 
-/** A job-matched v1 message, as the Go crawler sends it. */
 export const makeMessage = (job: Partial<Job> = {}, score = 50): JobMatchedV1 => ({
   contract: 'job-matched',
   version: 1,
@@ -22,7 +21,6 @@ export const makeMessage = (job: Partial<Job> = {}, score = 50): JobMatchedV1 =>
   match: { score, reasons: ['title: backend', 'skills: typescript'] },
 });
 
-/** An SQS record whose body is the message (or any raw string). */
 export const record = (body: JobMatchedV1 | string, messageId = `m-${Math.random()}`): SqsRecord => ({
   messageId,
   body: typeof body === 'string' ? body : JSON.stringify(body),

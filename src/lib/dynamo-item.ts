@@ -1,9 +1,8 @@
 import type { AttributeValue } from '@aws-sdk/client-dynamodb';
 
 /**
- * A DynamoDB item as plain JSON values (S → string, N → number, BOOL → boolean, L → array, M → object,
- * NULL → null), ready for a Zod schema. Sets and binary are not used by this project: they become undefined,
- * so a schema that expects them fails loudly.
+ * A DynamoDB item as plain JSON values, ready for a Zod schema. Sets and binary become undefined, so a schema that
+ * expects them fails loudly.
  */
 export function plainItem(item: Record<string, AttributeValue>): Record<string, unknown> {
   return Object.fromEntries(Object.entries(item).map(([k, v]) => [k, plainValue(v)]));

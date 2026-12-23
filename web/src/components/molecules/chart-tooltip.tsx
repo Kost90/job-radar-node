@@ -3,22 +3,18 @@ import { cn } from "@/lib/utils";
 export type ChartTooltipRow = {
   key: string;
   label: string;
-  /** colour of the square, e.g. `bg-chart-sky` */
   dotClass: string;
   value: string;
-  /** the metric the chart shows: its value is bold */
   active?: boolean;
 };
 
 type Props = {
   title: string;
   rows: ChartTooltipRow[];
-  /** shown instead of the rows, e.g. for a day without a run */
   note?: string;
   className?: string;
 };
 
-/** Popover-style box for a chart bar (DESIGN.md 2: tooltip). Positioning is up to the chart. */
 export function ChartTooltip({ title, rows, note, className }: Props) {
   return (
     <div className={cn("min-w-42 rounded-[10px] border bg-popover px-3 py-2.5 shadow-popover", className)}>

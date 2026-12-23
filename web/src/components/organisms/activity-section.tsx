@@ -17,13 +17,9 @@ type Props = {
   soundProps: ReturnType<typeof useSound>["soundProps"];
 };
 
-/** shorter tab labels where the METRICS one does not fit a ~110px tab on a tablet; the tooltip keeps the full one */
+/** shorter labels for the ~110px tabs on a tablet; the tooltip keeps the full one */
 const TAB_LABELS: Partial<Record<ActivityMetric, string>> = { fetched: "Scanned" };
 
-/**
- * "Pipeline activity" card (DESIGN.md 2, 3.2, 6.2): metric tabs with the range sums, then the daily bar chart of the
- * selected metric. Hovering (or tapping) a bar shows the whole day; screen readers get the same data as a table.
- */
 export function ActivitySection({ view, metric, onMetricChange, soundProps }: Props) {
   const [hovered, setHovered] = useState<number | null>(null);
   const chart = useMemo(() => buildActivity(view.days, metric), [view.days, metric]);
@@ -31,7 +27,6 @@ export function ActivitySection({ view, metric, onMetricChange, soundProps }: Pr
 
   const hover = (index: number | null) => {
     if (index === hovered) return;
-    // pitch rises with the bar's height (DESIGN.md 4: data tick)
     if (index !== null) sounds.dataTick(chart.bars[index]?.ratio ?? 0);
     setHovered(index);
   };

@@ -4,8 +4,8 @@ import { type DashboardLambdas, DashboardLambdasSchema } from '../contracts.ts';
 import { plainItem } from '../lib/dynamo-item.ts';
 
 /**
- * `RUN`, `DAY`, `TOTAL` and `LAST_RUN` rows of the job-radar-dashboard table (docs/dashboard.md). Only the dashboard
- * Lambda writes and reads them; every row read back is checked here, at the boundary.
+ * `RUN`, `DAY`, `TOTAL` and `LAST_RUN` rows of the dashboard table (docs/dashboard.md). Every row read back is checked
+ * here, at the boundary.
  */
 
 export const FUNCTIONS = ['crawler', 'processor'] as const;
@@ -16,8 +16,6 @@ export const DASHBOARD_RUN_TTL_DAYS = 21;
 /** Counted from the date itself: the daily chart covers the last 21 days. */
 export const DASHBOARD_DAY_TTL_DAYS = 21;
 const DAY_S = 24 * 60 * 60;
-
-// ---- RUN: one per invocation, merged from its summary log line and its platform.report ----
 
 /** The crawler's `run finished` / `run failed` line (crawler/internal/run/run.go). */
 export interface CrawlerLine {
@@ -54,7 +52,6 @@ export interface Report {
   initDurationMs?: number;
 }
 
-/** What one log event adds to a `RUN` row. */
 export type RunPatch = { fn: Fn; requestId: string; at: string } & (
   | { crawler: CrawlerLine }
   | { processor: ProcessorLine }
@@ -79,10 +76,7 @@ const S = (s: string): AttributeValue => ({ S: s });
 const N = (n: number): AttributeValue => ({ N: String(n) });
 const B = (b: boolean): AttributeValue => ({ BOOL: b });
 
-/**
- * The attributes one patch sets. Each part has its own names, so the line and the report can arrive in any order,
- * and a repeated delivery sets the same values again.
- */
+/** The line and the report set different attributes, so they can arrive in any order and be delivered twice. */
 export function patchAttributes(p: RunPatch): Record<string, AttributeValue> {
   if ('crawler' in p) {
     const c = p.crawler;
@@ -125,7 +119,6 @@ export function patchAttributes(p: RunPatch): Record<string, AttributeValue> {
   };
 }
 
-/** The attribute that dates a patch's part. */
 export const patchMarker = (p: RunPatch): 'line_at' | 'report_at' => ('report' in p ? 'report_at' : 'line_at');
 
 /** A warm report replaces a cold one: its absent cold start must not keep the older attempt's. */
@@ -251,8 +244,6 @@ export function fromRunItem(item: Record<string, AttributeValue>): Run {
   return run;
 }
 
-// ---- DAY: one per UTC date, sums and counts; expires like the rows it is computed from ----
-
 const msOrNull = z.nullable(z.number().check(z.gte(0)));
 
 /** Times in ms. `last` is the value of the latest invocation that has one. */
@@ -296,7 +287,6 @@ export type FnDay = z.infer<typeof FnDaySchema>;
 export type DayCounts = z.infer<typeof CountsSchema>;
 export type DayUsage = z.infer<typeof UsageSchema>;
 
-/** The row is one JSON attribute: under 2 KB, and checked as a whole when read. */
 export const toDayItem = (day: DayRow): Record<string, AttributeValue> => ({
   kind: S('DAY'),
   id: S(day.date),
@@ -320,8 +310,6 @@ function fromDataItem<T>(kind: string, item: Record<string, AttributeValue>, sch
 
 export const fromDayItem = (item: Record<string, AttributeValue>): DayRow => fromDataItem('DAY', item, DayRowSchema);
 
-// ---- what a summary line adds to the statistics ----
-
 export interface Contribution {
   /** the line's own time: a row is only counted while it still holds this line */
   at: string;
@@ -330,10 +318,9 @@ export interface Contribution {
 }
 
 /**
- * What one summary line adds to its `DAY` row and to `TOTAL`: the only place with these rules, so the daily chart and
- * the totals agree. Undefined when it adds nothing:
+ * The only place with the counting rules, so the daily chart and the totals agree. Undefined when it adds nothing:
  * - deploy smoke tests (a crawler dry run, a processor batch without records) and reports;
- * - a crawler `run failed`: Lambda retries the run under the same request id and the retry's `run finished` counts.
+ * - a crawler `run failed`: Lambda retries under the same request id and the retry's `run finished` counts.
  *
  * A failed batch adds its usage only: the tokens are spent, the jobs count when SQS delivers the batch again.
  */
@@ -355,8 +342,6 @@ export function contribution(from: Run | RunPatch): Contribution | undefined {
   };
 }
 
-// ---- TOTAL: one row, all-time counters (only ever ADDed to) and the 7-day Lambda statistics ----
-
 export const TOTAL_KEY: Record<string, AttributeValue> = { kind: S('TOTAL'), id: S('all') };
 
 export interface Total {
@@ -366,7 +351,6 @@ export interface Total {
   lambdas?: DashboardLambdas;
 }
 
-/** The counters one line adds, by attribute name. */
 export function totalAdds({ counts, usage }: Contribution): Record<string, AttributeValue> {
   const adds: Record<string, number | undefined> = {
     fetched: counts.fetched,
@@ -424,8 +408,6 @@ export function fromTotalItem(item: Record<string, AttributeValue> | undefined):
     ...(lambdas && { lambdas }),
   };
 }
-
-// ---- LAST_RUN: one row, kept when the RUN rows it was computed from expire ----
 
 export const LAST_RUN_KEY: Record<string, AttributeValue> = { kind: S('LAST_RUN'), id: S('latest') };
 

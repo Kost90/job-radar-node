@@ -1,6 +1,5 @@
-// Package httpx is the crawler's only way to call an HTTP API. It follows the same rules as
-// src/lib/http.ts in the Node processor: a timeout on every request, retries with exponential
-// backoff and full jitter for what can succeed next time, Retry-After, and errors that say what the API answered.
+// Package httpx is the crawler's only way to call an HTTP API: a timeout on every request, retries with
+// exponential backoff and full jitter, Retry-After, and errors that say what the API answered.
 package httpx
 
 import (
@@ -172,7 +171,7 @@ func (e *transportError) Error() string {
 }
 func (e *transportError) Unwrap() error { return e.err }
 
-// retryAfter reads the seconds form of Retry-After; the HTTP-date form is ignored, as in http.ts.
+// retryAfter reads the seconds form of Retry-After; the HTTP-date form is ignored.
 func retryAfter(v string) time.Duration {
 	s, err := strconv.ParseFloat(v, 64)
 	if err != nil || s <= 0 {

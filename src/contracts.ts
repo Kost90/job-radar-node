@@ -34,7 +34,6 @@ const text = (max: number, min: 0 | 1 = 0) =>
     )
     .register(z.globalRegistry, { maxLength: max });
 
-/** The AI verdict's recommendation: the scorer's structured output and the dashboard both use it. */
 export const RECOMMENDATIONS = ['apply_as_is', 'tailor_resume', 'skip'] as const;
 export type Recommendation = (typeof RECOMMENDATIONS)[number];
 
@@ -82,7 +81,7 @@ export type ProcessorResponse = z.infer<typeof ProcessorResponseSchema>;
 // contracts/dashboard.v1.schema.json: S3 data/dashboard.json, read by the public page.
 // Each const below mirrors one of the schema's $defs.
 
-/** Limits on public text, in code points: the producer cuts values to fit (e.g. with a code-point-safe slice). */
+/** Limits on public text, in code points: the producer cuts values to fit. */
 export const DASHBOARD_LIMITS = { runId: 128, jobText: 300, advice: 1000 } as const;
 
 /** z.int() stops at Number.MAX_SAFE_INTEGER; the schema's count says the same with "maximum". */
@@ -114,7 +113,6 @@ const UsageSchema = z.strictObject({
   costUsd: z.number().check(z.gte(0)),
 });
 
-/** Both functions over the last 7 days. */
 export const DashboardLambdasSchema = z.strictObject({ crawler: LambdaStatsSchema, processor: LambdaStatsSchema });
 
 /** Public: never add the verdict's gaps, the resume or the sheet URL here. */
