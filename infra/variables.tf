@@ -101,7 +101,7 @@ variable "schedule_timezone" {
 
 variable "schedule_enabled" {
   type    = bool
-  default = false
+  default = true
 }
 
 variable "enable_ai_and_telegram" {
