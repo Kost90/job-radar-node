@@ -47,44 +47,39 @@ export interface MergeResult {
   counted: number;
 }
 
-/** The dashboard Lambda's view of the job-radar-dashboard table. Reads return unexpired rows only. */
+/** Reads return unexpired rows only. */
 export interface DashboardStore {
   /**
-   * Merges log lines into their `RUN` rows, in any order. Two attempts can share a row: an async retry of the crawler
-   * reuses its request id. The report keeps the newest one. A summary line that succeeded or was counted is final,
-   * because `TOTAL` counts a row once; until there is one, the newest failed line is kept. Every applied summary line is
-   * then added to `TOTAL`, once per `RUN` row. Throws if any patch could not be merged or counted; merging the same
-   * patches again is safe and finishes the rest.
+   * Merges log lines into their `RUN` rows, in any order, and adds each summary line to `TOTAL` once per row. An async
+   * retry of the crawler reuses its request id, so two attempts can share a row: the newest report wins, and a line that
+   * succeeded or was counted is final. Throws if any patch failed; merging the same patches again is safe.
    */
   mergeRuns(patches: RunPatch[]): Promise<MergeResult>;
   /** strongly consistent: the rows this invocation just merged must be in the rebuild */
   runs(): Promise<Run[]>;
-  /** strongly consistent, like runs() */
   jobs(): Promise<JobRow[]>;
   /** eventually consistent; rebuild() takes the dates it recomputes from daysFrom() instead */
   days(): Promise<DayRow[]>;
   /**
-   * Strongly consistent, only the rows from `date` (UTC, inclusive) on: the rows rebuild() recomputes, so "unchanged"
-   * is decided against what is stored, not against a replica that may not have the last write yet.
+   * Strongly consistent, rows from `date` (UTC, inclusive) on: "unchanged" must be decided against what is stored, not
+   * against a replica that may lag.
    */
   daysFrom(date: string): Promise<DayRow[]>;
   putDay(day: DayRow): Promise<void>;
-  /** For a date that turned out to have nothing to count. */
   deleteDay(date: string): Promise<void>;
   /**
-   * Adds lines that were merged but never counted (every attempt to count them failed) to `TOTAL`, once per `RUN` row
-   * like mergeRuns(). Does not throw: what fails is tried again on the next rebuild, while the row lives.
+   * Adds lines that were merged but never counted to `TOTAL`. Does not throw: what fails is tried on the next rebuild.
    */
   countRuns(runs: Run[]): Promise<{ counted: number; failures: unknown[] }>;
   /** strongly consistent: includes what this invocation just counted; zeros before the first count */
   total(): Promise<Total>;
-  /** Stores the 7-day statistics next to the counters, which it never touches. */
+  /** Never touches the counters stored in the same row. */
   setLambdas(lambdas: DashboardLambdas): Promise<void>;
   /** strongly consistent; undefined before the first run */
   lastRun(): Promise<LastRun | undefined>;
   /**
-   * False, and nothing written, when the stored run finished later than both `run` and `replaces`, the row this rebuild
-   * read: a slower rebuild never puts an older run back, but a failed attempt gives way to an earlier successful one.
+   * False, and nothing written, when a newer run is stored: a slower rebuild never puts an older run back. `replaces` is
+   * the row this rebuild read, so a failed attempt can still give way to an earlier successful one.
    */
   putLastRun(run: LastRun, replaces?: LastRun): Promise<boolean>;
 }
@@ -98,10 +93,7 @@ const isConflict = (err: unknown) =>
   (err instanceof TransactionCanceledException &&
     (err.CancellationReasons ?? []).some((r) => RETRYABLE_CANCELLATIONS.has(r.Code ?? '')));
 
-/**
- * Overlapping invocations meet on `TOTAL` (every count updates it) and on a `RUN` row that is being counted. The SDK
- * retries neither error, so it is done here, with full jitter.
- */
+/** Overlapping invocations meet on `TOTAL` and on a `RUN` row that is being counted. The SDK retries neither error. */
 async function retryConflicts<T>(fn: () => Promise<T>): Promise<T> {
   for (let attempt = 0; ; attempt++) {
     try {
@@ -183,8 +175,8 @@ export function dynamoDashboardStore(opts: {
   };
 
   /**
-   * Adds a merged line to `TOTAL` and marks its `RUN` row, both or neither. False when the row was counted before (a
-   * repeated delivery, Lambda's retry of one) or holds another line by now.
+   * Adds a merged line to `TOTAL` and marks its `RUN` row, both or neither. False when the row was counted before or
+   * holds another line by now.
    */
   const addToTotal = async (p: Run | RunPatch, adds: Contribution): Promise<boolean> => {
     const counters = Object.entries(totalAdds(adds));
@@ -358,10 +350,7 @@ export function dynamoDashboardStore(opts: {
   };
 }
 
-/**
- * In memory, for tests: `patches` records what mergeRuns() received; `runs` and the counters of `total` stay as given.
- * `state` shows what was written to `TOTAL` and `LAST_RUN`.
- */
+/** In memory, for tests: `patches` and `state` record what was written; `runs` and the counters stay as given. */
 export function memoryDashboardStore(
   init: { runs?: Run[]; jobs?: JobRow[]; days?: DayRow[]; total?: Total; lastRun?: LastRun } = {},
 ): DashboardStore & {

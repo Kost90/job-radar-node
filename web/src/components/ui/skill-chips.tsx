@@ -2,7 +2,6 @@ import { cn } from "@/lib/utils";
 
 type Props = { skills: string[]; className?: string };
 
-/** the job's matched skills as chips (DESIGN.md 2: skill chip); renders nothing without skills */
 export function SkillChips({ skills, className }: Props) {
   if (skills.length === 0) return null;
   return (

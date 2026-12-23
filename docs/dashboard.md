@@ -1,6 +1,6 @@
 # job-radar dashboard
 
-A public portfolio page showing the results of each run. Status: steps 1-5 and 7 of the [implementation steps](#implementation-steps) are written; step 6 (the page) is in progress.
+A public page showing the results of each run: [live](https://d33g51rhl8406u.cloudfront.net/?range=21).
 
 ## Summary
 
@@ -137,7 +137,7 @@ Further rules:
 - Totals start from zero at deployment and cannot be rebuilt: the `RUN` rows they come from expire, so a counting bug stays in `TOTAL` for good.
 - A failed crawler run adds nothing to `fetched`, `matched`, `enqueued` and `failedBoards`, in `totals` and in `daily`, but the jobs it did enqueue still add to `written`.
 - `recentJobs` covers at most the last 21 days: it can hold fewer than 30 jobs, and is empty after 3 weeks without a run (the totals and the last run stay).
-- `daily` and `skills` cover the last 21 days; `lambdas` the last 7 days (all zero and `null` after a week without a run). The windows move only on a rebuild, so the daily rebuild of step 4 keeps them current when there are no runs.
+- `daily` and `skills` cover the last 21 days; `lambdas` the last 7 days (all zero and `null` after a week without a run). The windows move only on a rebuild, so a daily rebuild shortly after midnight UTC keeps them current when there are no runs.
 - A crawler run that crashed without a summary line is shown as the last run for at most 21 days, while its `RUN` row lives. After that, without a newer run, the page shows the last run that did log a line.
 - A day's statistics are final once it is older than yesterday: a log line that arrives later is stored in its `RUN` row and added to `TOTAL`, but not to its `DAY` row.
 - `fetched` and `matched` count the same posting again on later days (jobs stay eligible for 7 days). Label them "postings scanned" and "matches". Only `written` counts unique new jobs.
@@ -246,34 +246,14 @@ The schema is [`contracts/dashboard.v1.schema.json`](../contracts/dashboard.v1.s
 
 The values are made up. The same document is the fixture `contracts/fixtures/dashboard.v1.valid-example.json`.
 
-## Implementation steps
+## Infrastructure notes
 
-Steps 1-5 make the data appear in S3 (first PR); steps 6-8 add the page (second PR).
-
-- [x] **1. Contract.** `contracts/dashboard.v1.schema.json`, valid and invalid fixtures, Zod schema in `src/contracts.ts`, cases in `test/contracts.test.ts`.
-- [x] **2. Processor.** Optional `dashboard` dependency in `ProcessDeps` (`src/process.ts`) with a DynamoDB implementation (`src/dashboard/jobs.ts`), wired in `src/handler.ts` when `DASHBOARD_TABLE_NAME` is set. `JOB` rows carry `date`, `written_at` and `expires_at` (`DASHBOARD_JOB_TTL_DAYS = 21`). A failed write is a warning.
-- [x] **3. Dashboard Lambda.** `src/dashboard/`: `handler.ts` (env `DASHBOARD_TABLE_NAME`, `BUCKET_NAME`, `DATA_KEY`, `CRAWLER_LOG_GROUP`, `PROCESSOR_LOG_GROUP`; the event is a subscription delivery or `{}` to rebuild only), `logs.ts` (Zod parsing of log lines), `rows.ts`, `store.ts`, `objects.ts`, `rebuild.ts`, pure `buildDay()` and `buildDashboard()` in `build.ts`. Second bundle `dist-dashboard/index.mjs` from `scripts/build.mjs`; `@aws-sdk/client-s3` added. `npm run dashboard [-- --out file]` builds the document from the real table and writes nothing.
-- [x] **3a. Rework for `TOTAL` / `LAST_RUN`.** The step-3 code followed an earlier layout (`DAY` rows kept forever, all-time numbers merged from them). Changed to this document:
-  - `rows.ts`: `TOTAL` and `LAST_RUN` item mapping and Zod readers; `DayRowSchema` without `skills` and `lastRun`; `DAY` items get `expires_at`;
-  - `store.ts`: a counting step after each applied merge (`TransactWriteItems`, a cancelled transaction = already counted), `total()` and `lastRun()` (`GetItem`, consistent), `putLastRun()` (conditional), `setLambdas()` (`SET` only);
-  - `build.ts`: `buildDay()` skips the counts of a crawler `run failed` line but keeps the run in `invocations` and `failed`; the 7-day `lambdas` (`buildLambdas()`), `LAST_RUN` from all unexpired `RUN` rows (`buildLastRun()`), skills from `JOB` rows, `buildDashboard()` from `TOTAL`, `LAST_RUN`, `DAY` and `JOB` rows;
-  - `rebuild.ts`, `handler.ts`, `local.ts`, and their tests;
-  - `contracts/dashboard.v1.schema.json`: descriptions of `skills` (last 21 days) and `lambdas` (last 7 days). Annotations only: the shape and version stay.
-- [x] **4. Terraform.** Capacity 10 RCU / 5 WCU (see [Cost](#cost)). Zip `dist-dashboard/` (not `dist/`) for the function. `infra/dashboard.tf`:
-  - table with `ttl { attribute_name = "expires_at" }` and deletion protection (`TOTAL` cannot be rebuilt);
-  - function with reserved concurrency;
-  - role with `dynamodb:Query`, `GetItem`, `UpdateItem`, `PutItem`, `DeleteItem` on the table (`TransactWriteItems` is authorized by the `UpdateItem` of each item); `s3:GetObject`, `s3:PutObject` on `data/dashboard.json`; and `s3:ListBucket` on the bucket ARN, **without a condition**. Without `ListBucket`, `HeadObject` on the missing key answers 403 instead of 404 and the first upload never happens. Do not narrow it with `s3:prefix`: only list requests carry that key, so a HeadObject request does not match the condition and still gets 403. Listing reveals nothing: the bucket holds only the public site;
-  - log group;
-  - a daily EventBridge Scheduler rebuild with `{}` shortly after midnight UTC, independent of `schedule_enabled`: it moves the 7- and 21-day windows when there are no runs and counts lines that were missed;
-  - subscription filters that forward only the lines the dashboard reads: crawler `{ ($.type = "platform.report") || ($.msg = "run finished") || ($.msg = "run failed") }`, processor `{ ($.type = "platform.report") || ($.message = "batch finished") || ($.message = "batch failed") }`.
-
-  Also `infra/web.tf` (bucket, CloudFront, OAC, default root object), processor `PutItem` in `iam.tf`, the function in `alarms.tf` (3 errors in an hour, not 1: a single upload conflict is repaired by Lambda's retry), outputs for bucket, distribution id and URL. `deploy.yml` smoke-tests the function with `{}`, which also creates the first `data/dashboard.json`. A custom 404 page waits for the site (step 7): until then a missing path answers 403.
-- [x] **5. Bootstrap IAM** (`infra/bootstrap/github-oidc.tf`, applied by hand **before merging** step 4: without it the apply stops halfway).
-  - Apply role: `s3:*` on the bucket `job-radar-web-<account id>` only (the exact name: `job-radar-*` would include the state bucket, and a wildcard also matches other accounts' buckets). CloudFront: read all distributions of the account; create, update, delete and invalidate only those tagged `Project = job-radar` (their ids are random, so there is no name to limit by); manage all origin access controls, which have no tags. `TagResource` is needed to create the distribution: `default_tags` are sent with the create call. The rest of step 4 is covered by the existing `job-radar*` prefixes.
-  - Plan role, to refresh what step 4 created: the subscription filters, `lambda:GetPolicy` (for `aws_lambda_permission`; `lambda:GetFunction*` does not include it), the CloudFront reads, and the bucket's configuration with `s3:ListBucket` (without it the provider takes the bucket for missing and every plan wants to create it).
-- [ ] **6. Frontend.** `web/` with App Router, TypeScript and `output: 'export'`: stat tiles, charts, jobs table, skills chart. Sample JSON in `web/public/data/` for local work.
-- [x] **7. CI/CD.** A `web` job in `ci.yml` (typecheck, lint, test, build). `web/` has its own `vitest`; the root `npm test` runs only `test/`. In `deploy.yml`, `web/` is checked and built before AWS credentials are configured; after apply, **Deploy site** syncs `web/out` with `--exclude "data/*"` in three passes (`_next/static` first with `immutable`, then the rest with `--delete` and `max-age=0, s-maxage=86400`, then, after a `/*` invalidation has finished, old hashed assets deleted). **Smoke test site** checks `/`, `/data/dashboard.json`, a 404 for a missing page and a 403 for direct S3 access. `infra/web.tf` maps S3's 403 and 404 to `/404.html` with status 404.
-- [ ] **8. Docs.** `CLAUDE.md`, `README.md`, `.gitignore` (`web/.next`, `web/out`).
+- **Subscription filters** forward only the lines the dashboard reads: each function's summary line and `platform.report`. The dashboard's own log group is never subscribed, or it would invoke itself forever.
+- **`s3:ListBucket` has no condition.** Without the permission, `HeadObject` on a missing key answers 403 instead of 404 and the first upload never happens. An `s3:prefix` condition breaks it the same way: only list requests carry that key. Listing reveals nothing, because the bucket holds only the public site.
+- **Deletion protection** is on for the table: `TOTAL` cannot be rebuilt.
+- **The error alarm** fires at 3 errors in an hour, not 1: Lambda's retry repairs a single upload conflict.
+- **CI roles** (`infra/bootstrap/github-oidc.tf`) are applied by hand, before merging a change that needs new permissions; otherwise the apply stops halfway. The apply role names the web bucket exactly, because `job-radar-*` would include the state bucket. CloudFront ids are random, so distributions are limited by the tag `Project = job-radar` instead of by name.
+- **Site deploy** syncs `web/out` with `--exclude "data/*"` in three passes: new hashed assets, then everything else, then, once the `/*` invalidation has finished, old hashed assets are deleted. Until then an edge may still serve HTML that points at them.
 
 ## Verification
 

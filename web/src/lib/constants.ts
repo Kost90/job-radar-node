@@ -10,11 +10,11 @@ export const MAX_RECENT_JOBS = 30;
 export const FETCH_TIMEOUT_MS = 15_000;
 export const RANGES = [7, 14, 21] as const;
 export const DEFAULT_RANGE = 7;
-/** days of `daily` and `recentJobs` the backend keeps (docs/dashboard.md) */
+/** days of `daily` and `recentJobs` the backend keeps */
 export const DATA_WINDOW_DAYS = 21;
 export const SOUND_STORAGE_KEY = "job-radar:muted";
-// Colours are fixed per metric everywhere (DESIGN.md 1.2). Class names are literal so Tailwind sees them.
-// `textClass` colours SVG marks drawn with `currentColor`; `increaseIsBad` flips the delta badge's tone.
+// Class names are literal so Tailwind sees them. `textClass` colours SVG marks drawn with `currentColor`;
+// `increaseIsBad` flips the delta badge's tone.
 export const METRICS = [
   {
     key: "fetched",
@@ -67,15 +67,10 @@ export const METRICS = [
 ] as const;
 
 export type MetricConfig = (typeof METRICS)[number];
-/** METRICS by key, for components that get a metric key and need its label or colour */
 export const METRIC_BY_KEY = Object.fromEntries(METRICS.map((m) => [m.key, m])) as {
   [K in MetricConfig["key"]]: Extract<MetricConfig, { key: K }>;
 };
 
-/**
- * The Lambda cards, in display order (DESIGN.md 1.2: crawler sky, processor lilac). `textClass` colours the ring,
- * range bars, sparkline and λ glyph through `currentColor`; `tintClass` is the icon tile's background.
- */
 export const LAMBDA_FUNCTIONS = [
   {
     key: "crawler",
@@ -93,6 +88,5 @@ export const LAMBDA_FUNCTIONS = [
   },
 ] as const;
 
-/** metrics the Pipeline activity chart can show, in tab order; label and colour come from METRICS */
 export const ACTIVITY_METRICS = ["fetched", "matched", "written", "aiScored"] as const;
 export const DEFAULT_ACTIVITY_METRIC: (typeof ACTIVITY_METRICS)[number] = "matched";

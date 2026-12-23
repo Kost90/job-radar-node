@@ -4,18 +4,12 @@ import type { LambdaCard as LambdaCardModel } from "@/lib/lambdas";
 
 type Props = {
   cards: LambdaCardModel[];
-  /**
-   * more cards for the same grid, after the Lambda ones: the AI usage card (DESIGN.md 6.2), which spans the whole row
-   * on a tablet (`sm:col-span-full lg:col-span-1`)
-   */
   children?: ReactNode;
 };
 
 /**
- * The Lambda card row (DESIGN.md 1.4, 6.2): one column on a phone, two on a tablet (the AI usage card below them, full
- * width), three from lg, so the two Lambda cards and the AI usage card share one row. Not the design's `auto-fit,
- * minmax(320px, 1fr)`: three such columns need 988px of content, so from 1024px to ~1070px it made two and left the AI
- * card alone at half width on a second row.
+ * Explicit breakpoints instead of `auto-fit, minmax(320px, 1fr)`: that left the AI card alone at half width on a second
+ * row from 1024px to ~1070px.
  */
 export function LambdasSection({ cards, children }: Props) {
   return (

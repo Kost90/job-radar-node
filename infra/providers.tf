@@ -13,7 +13,7 @@ provider "aws" {
 data "aws_caller_identity" "current" {}
 
 # AWS-managed key that encrypts SecureString parameters by default.
-# It exists once any SecureString was created (day 4).
+# It exists only once a SecureString parameter was created in the account.
 data "aws_kms_alias" "ssm" {
   name = "alias/aws/ssm"
 }

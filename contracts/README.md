@@ -8,7 +8,7 @@ The JSON Schemas in this folder are the source of truth for everything that cros
 | [`crawler-request.v1`](crawler-request.v1.schema.json)       | EventBridge Scheduler, deploy smoke test | crawler                     | Lambda invoke payload                 |
 | [`crawler-response.v1`](crawler-response.v1.schema.json)     | crawler                                  | smoke test, humans          | Lambda invoke result                  |
 | [`processor-response.v1`](processor-response.v1.schema.json) | processor                                | Lambda event source mapping | `SQSBatchResponse` (AWS shape)        |
-| [`dashboard.v1`](dashboard.v1.schema.json)                   | dashboard Lambda (not built yet)         | public page (not built yet) | S3 `data/dashboard.json`              |
+| [`dashboard.v1`](dashboard.v1.schema.json)                   | dashboard Lambda                         | public page (web/)          | S3 `data/dashboard.json`              |
 
 The processor's request is the AWS `SQSEvent`; each `Records[].body` is a `job-matched` message. Every message also carries the SQS message attributes `contract=job-matched` and `version=1`, but they are only for observability: the body is authoritative.
 

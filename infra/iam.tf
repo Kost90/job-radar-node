@@ -9,7 +9,7 @@ data "aws_iam_policy_document" "lambda_assume" {
   }
 }
 
-# ---- crawler role: write its logs, send to the jobs queue. No secrets, no table. ----
+# The crawler has no secrets and no table access.
 
 resource "aws_iam_role" "crawler" {
   name               = "${local.crawler_name}-lambda"
@@ -35,8 +35,6 @@ resource "aws_iam_role_policy" "crawler" {
   role   = aws_iam_role.crawler.id
   policy = data.aws_iam_policy_document.crawler.json
 }
-
-# ---- processor role: read the queue, the seen table, the secrets; add jobs to the dashboard table ----
 
 resource "aws_iam_role" "processor" {
   name               = "${local.processor_name}-lambda"
@@ -98,8 +96,6 @@ resource "aws_iam_role_policy" "processor" {
   role   = aws_iam_role.processor.id
   policy = data.aws_iam_policy_document.processor.json
 }
-
-# ---- Scheduler role: may only invoke the crawler (daily run) and the dashboard (daily rebuild) ----
 
 data "aws_iam_policy_document" "scheduler_assume" {
   statement {

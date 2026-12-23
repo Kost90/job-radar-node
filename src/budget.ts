@@ -5,7 +5,6 @@ import { type DynamoDBClient, UpdateItemCommand } from '@aws-sdk/client-dynamodb
  * and SQS redelivery, so a day of retries cannot multiply the spend.
  */
 export interface LlmBudget {
-  /** Takes up to n calls from today's budget and returns how many were granted (0..n). */
   reserve(n: number): Promise<number>;
 }
 

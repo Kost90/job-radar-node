@@ -3,38 +3,30 @@ import { barDensity, tooltipShift } from "@/lib/chart";
 import { cn } from "@/lib/utils";
 
 export type BarPlotBar = {
-  /** stable per bar, e.g. the date */
   key: string;
   /** bar height as a share of the plot, 0..1 */
   ratio: number;
 };
 
-/** grow-in timing (DESIGN.md 3.2): bar i starts at `delayMs + i * spreadMs / bars` and grows for `durationMs` */
+/** bar i starts at `delayMs + i * spreadMs / bars` and grows for `durationMs` */
 export type BarPlotAnimation = {
   delayMs?: number;
   durationMs?: number;
-  /** the stagger of the whole row; the last bar starts this much after the first */
   spreadMs?: number;
 };
 
 type Props = {
-  /** oldest first, one per column */
   bars: BarPlotBar[];
-  /** colour of the bars, e.g. `bg-chart-purple` */
   barClass: string;
-  /** index of the bar under the pointer (or last tapped), null for none */
   hovered: number | null;
   onHover: (index: number | null) => void;
-  /** the box shown above the hovered bar, e.g. a ChartTooltip; positioning is done here */
   tooltip: (index: number) => ReactNode;
-  /** a new value remounts the bars, which replays their grow-in (and only theirs), e.g. the selected metric */
+  /** a new value remounts the bars, which replays their grow-in */
   remountKey?: string;
-  /** small strip without axes (AI daily spend): a fixed 2px gap and 3px radius whatever the number of bars */
+  /** small strip without axes: a fixed gap and radius whatever the number of bars */
   compact?: boolean;
   animation?: BarPlotAnimation;
-  /** size and margins of the plot, e.g. `h-13` */
   className?: string;
-  /** drawn under the bars, e.g. grid lines with y labels; positioned against the plot */
   children?: ReactNode;
 };
 
@@ -45,10 +37,8 @@ const SHIFT = {
 } as const;
 
 /**
- * The bars of a daily bar chart, shared by Pipeline activity and AI usage (DESIGN.md 2, 3.2, 6.4, 6.5): bars that
- * grow in with a stagger, the other bars dimmed to 30% while one is hovered, and a tooltip above the hovered or tapped
- * bar that glides from bar to bar and moves inwards near the edges. Axes and labels are up to the caller. Visual only
- * (aria-hidden): the caller renders the same numbers for screen readers.
+ * Shared by Pipeline activity and AI usage. Visual only (aria-hidden): the caller renders the same numbers for screen
+ * readers.
  */
 export function BarPlot({
   bars,

@@ -3,12 +3,11 @@ import { cn } from "@/lib/utils";
 
 type Props = {
   href: string;
-  /** `touch`: the phone card's full-width 44px target (DESIGN.md 6.3, 6.4); `default`: 34px, as in the table */
+  /** `touch`: the phone card's full-width 44px target */
   size?: "default" | "touch";
   className?: string;
 };
 
-/** outline link to the job posting, opened in a new tab (DESIGN.md 2: outline button) */
 export function OpenPostingLink({ href, size = "default", className }: Props) {
   return (
     <a

@@ -5,18 +5,13 @@ import { cn } from "@/lib/utils";
 type Props = {
   /** null draws the empty track */
   layout: RangeBarLayout | null;
-  /** colour of the segment and the avg tick, e.g. `text-chart-sky` */
   className?: string;
-  /** when the marks start moving in (DESIGN.md 3.2: range markers) */
   delayMs?: number;
 };
 
 const pct = (v: number) => `${v}%`;
 
-/**
- * min/avg/max/last bar (DESIGN.md 2: range bar): 8px track, the min–max segment at 35% opacity, a 3×16 avg tick and a
- * 12px white "last" dot with a navy border. Decorative: the numbers are written next to it.
- */
+/** Decorative: the numbers are written next to it. */
 export function RangeBar({ layout, className, delayMs = 0 }: Props) {
   return (
     <div

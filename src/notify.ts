@@ -6,7 +6,6 @@ import type { ScoredJob } from './sheets.ts';
 export const escapeHtml = (s: string) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
 const escapeAttr = (s: string) => escapeHtml(s).replace(/"/g, '&quot;');
 
-/** One short message: how many new jobs, how they split by recommendation, a link to the sheet. */
 export function formatSummary(jobs: ScoredJob[], opts: { sheetUrl?: string } = {}): string {
   const count = (r: string) => jobs.filter((m) => m.ai?.recommendation === r).length;
   const unscored = jobs.filter((m) => !m.ai).length;

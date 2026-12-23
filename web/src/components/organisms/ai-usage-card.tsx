@@ -11,19 +11,14 @@ import { cn, formatCount, formatPercent, formatShortDate, formatUsd } from "@/li
 
 type Props = {
   model: AiUsageModel;
-  /** first and last date of the range, for the screen-reader table's caption */
   from: string;
   to: string;
 };
 
-/**
- * Animation start times (ms) relative to the card's own entrance, as in LambdaCard: the spec's donut (350ms) and
- * spend-bar (550ms) delays are absolute, but this card only starts to fade in after the two Lambda cards.
- */
+/** ms after the card's own entrance, as in LambdaCard */
 const ENTER_MS = rowEnterMs(LAMBDA_FUNCTIONS.length);
 const DONUT_AFTER_MS = 200;
 const BARS_AFTER_MS = 300;
-/** DESIGN.md 3.2: daily spend bars grow for 800ms, the row staggered over 500ms */
 const BAR_ANIMATION = { delayMs: ENTER_MS + BARS_AFTER_MS, durationMs: 800, spreadMs: 500 };
 
 const LEGEND = [
@@ -31,7 +26,6 @@ const LEGEND = [
   { key: "output", label: "Output", dotClass: "bg-chart-pink" },
 ] as const;
 
-/** a stat in the design's style: label 12 muted, value 22/650 (`large`) or 15/600 */
 function Stat({ label, value, large = false }: { label: string; value: string; large?: boolean }) {
   return (
     <div className="min-w-0">
@@ -48,7 +42,6 @@ function Stat({ label, value, large = false }: { label: string; value: string; l
   );
 }
 
-/** the sparkle glyph of the design's icon tile */
 function SparkleIcon() {
   return (
     <svg
@@ -67,11 +60,6 @@ function SparkleIcon() {
   );
 }
 
-/**
- * "AI usage" card, last in the Lambda row (DESIGN.md 1.2, 2, 3.2, 6.2): tokens of the range as a donut with an
- * input/output legend, spend stats, and the daily spend as a bar strip (the BarPlot of Pipeline activity) whose
- * tooltip shows the day's tokens. One column on a phone, the whole row on a tablet, one of three on a desktop.
- */
 export function AiUsageCard({ model, from, to }: Props) {
   const [hovered, setHovered] = useState<number | null>(null);
   const tokens = { input: model.inputTokens, output: model.outputTokens };
@@ -79,7 +67,6 @@ export function AiUsageCard({ model, from, to }: Props) {
 
   const hover = (index: number | null) => {
     if (index === hovered) return;
-    // pitch rises with the bar's height (DESIGN.md 4: data tick)
     if (index !== null) sounds.dataTick(model.bars[index]?.ratio ?? 0);
     setHovered(index);
   };

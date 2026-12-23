@@ -3,8 +3,6 @@ locals {
   processor_name = "${var.name}-processor"
 }
 
-# ---- crawler (Go): Scheduler → crawl Greenhouse/Ashby/Workable → keyword filter → SQS ----
-
 data "archive_file" "crawler" {
   type             = "zip"
   source_file      = "${path.module}/../crawler/dist/bootstrap" # npm run build:crawler
@@ -59,8 +57,6 @@ resource "aws_lambda_function_event_invoke_config" "crawler" {
   maximum_event_age_in_seconds = 3600
 }
 
-# ---- processor (Node): SQS → DynamoDB claim → LLM score → Google Sheets → Telegram ----
-
 data "archive_file" "processor" {
   type             = "zip"
   source_dir       = "${path.module}/../dist" # npm run build
@@ -82,7 +78,7 @@ resource "aws_lambda_function" "processor" {
   handler       = "index.handler"
 
   filename         = data.archive_file.processor.output_path
-  source_code_hash = data.archive_file.processor.output_base64sha256 # new build = new hash = code update
+  source_code_hash = data.archive_file.processor.output_base64sha256
 
   memory_size = var.processor_memory_size
   timeout     = var.processor_timeout
@@ -135,7 +131,7 @@ resource "aws_lambda_event_source_mapping" "processor" {
   depends_on = [aws_iam_role_policy.processor]
 }
 
-# the single function of the first version became the processor: keep its state address
+# the first version had a single function: keep its state address
 moved {
   from = aws_lambda_function.this
   to   = aws_lambda_function.processor

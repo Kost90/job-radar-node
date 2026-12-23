@@ -79,7 +79,6 @@ export interface ScoringResult {
 
 export function aiScorer(opts: {
   llm: Llm;
-  /** the resume as prompt text: minified JSON */
   resume: () => Promise<string>;
   maxJobs?: number;
   concurrency?: number;
@@ -88,10 +87,7 @@ export function aiScorer(opts: {
   const { llm, resume, maxJobs = 50, concurrency = 3, maxDescriptionChars = 6000 } = opts;
 
   return {
-    /**
-     * Per-job failures leave that job without an AI verdict; the run goes on.
-     * `maxJobs` lowers the factory's cap for this call (what today's budget granted); it never raises it.
-     */
+    /** Per-job failures leave that job without an AI verdict. `maxJobs` can only lower the factory's cap. */
     async score(jobs: ScoredJob[], call: { maxJobs?: number } = {}): Promise<ScoringResult> {
       const cap = Math.max(0, Math.min(maxJobs, call.maxJobs ?? maxJobs));
       const limit = pLimit(concurrency);

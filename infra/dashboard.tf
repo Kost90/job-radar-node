@@ -18,7 +18,7 @@ locals {
   }
 }
 
-# ---- table: JOB rows from the processor; RUN, DAY, TOTAL and LAST_RUN rows from the dashboard function ----
+# JOB rows come from the processor; RUN, DAY, TOTAL and LAST_RUN rows from the dashboard function.
 
 resource "aws_dynamodb_table" "dashboard" {
   name      = local.dashboard_name
@@ -49,8 +49,6 @@ resource "aws_dynamodb_table" "dashboard" {
     enabled        = true
   }
 }
-
-# ---- function ----
 
 data "archive_file" "dashboard" {
   type             = "zip"
@@ -102,8 +100,6 @@ resource "aws_lambda_function" "dashboard" {
   depends_on = [aws_iam_role_policy.dashboard]
 }
 
-# ---- role: its logs, its table, one S3 object ----
-
 resource "aws_iam_role" "dashboard" {
   name               = "${local.dashboard_name}-lambda"
   assume_role_policy = data.aws_iam_policy_document.lambda_assume.json
@@ -148,8 +144,6 @@ resource "aws_iam_role_policy" "dashboard" {
   role   = aws_iam_role.dashboard.id
   policy = data.aws_iam_policy_document.dashboard.json
 }
-
-# ---- triggers: log lines of the other two functions, and a daily rebuild ----
 
 resource "aws_lambda_permission" "dashboard_logs" {
   for_each = local.dashboard_sources

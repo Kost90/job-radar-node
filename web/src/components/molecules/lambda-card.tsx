@@ -8,11 +8,9 @@ import { cn, formatCount, formatSeconds } from "@/lib/utils";
 
 type Props = {
   card: LambdaCardModel;
-  /** position in the grid: staggers the entrance, ring, range bars and sparkline (DESIGN.md 3.2) */
   index: number;
 };
 
-/** a big stat with a small label, as in the design: label 12 muted, value 22/650 */
 function Stat({ label, value, danger = false }: { label: string; value: number; danger?: boolean }) {
   const exact = value.toLocaleString("en-US");
   return (
@@ -33,10 +31,8 @@ function Stat({ label, value, danger = false }: { label: string; value: number; 
 }
 
 /**
- * Animation start times (ms) relative to page load, Replay or a range change (DESIGN.md 3.2). The spec's ring,
- * range-marker and sparkline delays are absolute, but this row only starts to fade in at ENTER_MS: with those delays
- * most of the drawing happened while the card was still transparent. So every draw starts at a fixed offset after
- * the card's own entrance instead, keeping the spec's per-card and per-bar stagger.
+ * Animation start times (ms). Every draw starts at an offset after the card's own entrance: with absolute delays most of
+ * the drawing happened while the card was still transparent.
  */
 const ENTER_MS = 400;
 const ENTER_STAGGER_MS = 80;
@@ -45,14 +41,10 @@ const RANGE_AFTER_MS = 300;
 const RANGE_STAGGER_MS = 140;
 const SPARK_AFTER_MS = 400;
 
-/** when the card at `index` of the Lambda row starts to fade in; the AI usage card, last in the row, uses it too */
+/** when the card at `index` of the Lambda row starts to fade in */
 export const rowEnterMs = (index: number) => ENTER_MS + index * ENTER_STAGGER_MS;
 
-/**
- * One Lambda function over the selected range (DESIGN.md 1.2, 2, 6.2): health, success ring with invocations and
- * failures, cold-start and duration range bars, and the daily average duration as a sparkline. An `article`, not a
- * `section`: a labelled section is a region landmark, and one per card would crowd the landmark list.
- */
+/** An `article`, not a `section`: a labelled section is a region landmark, and one per card would crowd the list. */
 export function LambdaCard({ card, index }: Props) {
   const headingId = `lambda-${card.key}-heading`;
   const enter = rowEnterMs(index);
@@ -104,7 +96,7 @@ export function LambdaCard({ card, index }: Props) {
       </div>
 
       {card.ranges.map((r, j) => {
-        // no value in the range (no run, or no cold start): the dashes are visual only, a screen reader gets a sentence
+        // the dashes are visual only, a screen reader gets a sentence
         const empty = r.bar === null;
         return (
           <div key={r.label} className="flex flex-col gap-2">
@@ -144,7 +136,7 @@ export function LambdaCard({ card, index }: Props) {
             </>
           )}
         </p>
-        {/* no run in the range: keep the height, but draw no flat line that would read as a measured value */}
+        {/* no run in the range: a flat line would read as a measured value */}
         {card.durationSeries.length > 0 ? (
           <Sparkline values={card.durationSeries} className={cn("h-13", card.textClass)} />
         ) : (

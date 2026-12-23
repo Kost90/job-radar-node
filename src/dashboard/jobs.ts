@@ -14,13 +14,11 @@ import { jobKey } from '../seen.ts';
 import type { ScoredJob } from '../sheets.ts';
 
 /**
- * `JOB` rows of the job-radar-dashboard table (docs/dashboard.md): one per job written to the sheet, read by the
- * dashboard Lambda for the recent-jobs list and the skills chart. They expire; the all-time counts live in `TOTAL`.
+ * `JOB` rows of the dashboard table, one per job written to the sheet. They expire; all-time counts live in `TOTAL`.
  */
 export const DASHBOARD_JOB_TTL_DAYS = 21;
 
 export interface DashboardJobs {
-  /** Saves the jobs that were just written to the sheet. */
   record(jobs: ScoredJob[]): Promise<void>;
 }
 
@@ -68,7 +66,6 @@ export function toJobItem({ job, score, reasons, ai }: ScoredJob, now: Date): Re
   };
 }
 
-/** A `JOB` row as the dashboard Lambda reads it back: the reader of what toJobItem() writes. */
 const JobRowSchema = z.object({
   kind: z.literal('JOB'),
   id: z.string().check(z.minLength(1)),

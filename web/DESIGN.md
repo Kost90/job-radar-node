@@ -1,6 +1,6 @@
 # Pipeline Dashboard — Design Spec
 
-Use this design spec when building the dashboard. The visual reference is `Pipeline Dashboard.dc.html`, which adapts to phone, tablet and desktop widths. `Design Guide.dc.html` has live demos of every component and animation, and `Responsive Preview.dc.html` shows the dashboard at phone, tablet and desktop sizes side by side.
+The spec behind the page in `web/`: tokens, components, motion and responsive layout. The implementation deviates in places: there is no conversion funnel and no Top skills card.
 
 **Stack assumption:** React, Tailwind CSS and shadcn/ui. The look comes from shadcn's component structure plus a bright palette inspired by monday.com: purple as the primary, with pink, green, orange, sky blue and lilac for data.
 

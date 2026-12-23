@@ -14,10 +14,6 @@ type Props = {
   className?: string;
 };
 
-/**
- * All / Apply / Tailor / Skip with their counts (DESIGN.md 2: segmented). Full width with 36px items on a phone
- * (DESIGN.md 6.2), 28px items from sm.
- */
 export function JobFilterTabs({ tabs, value, onChange, itemProps, className }: Props) {
   return (
     <fieldset

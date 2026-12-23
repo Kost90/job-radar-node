@@ -15,12 +15,12 @@ import { aiScorer } from './scoring.ts';
 import { dynamoSeenStore } from './seen.ts';
 import { sheetsSink } from './sheets.ts';
 
-// ---- init phase: runs once per execution environment (cold start), reused by warm invocations ----
+// Init phase: runs once per execution environment and is reused by warm invocations.
 
 const env = z
   .object({
     TABLE_NAME: z.string(),
-    // the public dashboard's table (docs/dashboard.md); unset = no dashboard rows
+    // unset = no dashboard rows
     DASHBOARD_TABLE_NAME: z.optional(z.string().check(z.minLength(1))),
     GOOGLE_KEY_PARAM: z.string(),
     SPREADSHEET_ID: z.string(),
@@ -107,18 +107,9 @@ const sheetUrl = `https://docs.google.com/spreadsheets/d/${env.SPREADSHEET_ID}`;
 // top-level await: init waits for every configured secret (in parallel), so a wrong name,
 // a missing permission or a broken resume JSON fails the cold start, not the middle of a run
 const secrets = [env.GOOGLE_KEY_PARAM, env.ANTHROPIC_KEY_PARAM, env.TELEGRAM_TOKEN_PARAM, env.TELEGRAM_CHAT_PARAM];
-await Promise.all([
-  ...secrets.filter((n): n is string => Boolean(n)).map((n) => secret(n)()),
-  readResume?.(), // reads the parameter AND validates it against ResumeSchema
-]);
+await Promise.all([...secrets.filter((n): n is string => Boolean(n)).map((n) => secret(n)()), readResume?.()]);
 
-// ---- invoke phase ----
-
-/**
- * SQS event source mapping with ReportBatchItemFailures: the request is an SQSEvent whose bodies are
- * job-matched messages (contracts/job-matched.v1), the response is contracts/processor-response.v1.
- * {"Records": []} only exercises the cold start; the deploy smoke test sends it.
- */
+/** {"Records": []} only exercises the cold start; the deploy smoke test sends it. */
 let timeoutChecked = false;
 
 export const handler = async (event: unknown, context: Context): Promise<SQSBatchResponse> => {
@@ -147,7 +138,7 @@ export const handler = async (event: unknown, context: Context): Promise<SQSBatc
 
   const { summary, batchItemFailures } = result;
   for (const w of summary.warnings) logger.warn(w);
-  // one line per batch with the numbers for the README and for CloudWatch Logs Insights
+  // one summary line per batch, for CloudWatch Logs Insights and the dashboard
   logger.info('batch finished', numbers(summary));
   return { batchItemFailures };
 };
@@ -159,7 +150,6 @@ const numbers = (s: BatchSummary) => ({
   written: s.written,
   aiScored: s.aiScored,
   notified: s.notified,
-  // the crawler run(s) the messages came from, to follow one day through both log groups
   runIds: s.runIds,
   // the same split per run, for the dashboard's "last run" when one batch holds several runs
   byRun: s.byRun,

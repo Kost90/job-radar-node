@@ -33,7 +33,7 @@ jobs:
     permissions:
       contents: read
       id-token: write # lets the job request an OIDC token, grants nothing else
-      pull-requests: write # to post the plan as a comment
+      pull-requests: write
     steps:
       - uses: actions/checkout@v7
 

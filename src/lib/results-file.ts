@@ -11,9 +11,8 @@ export const resultsFileName = (now: Date): string =>
   `results-${pad(now.getDate())}-${pad(now.getMonth() + 1)}-${now.getFullYear()}.ndjson`;
 
 /**
- * Writes the scored jobs as NDJSON, one `{ job, score, reasons, ai }` per line. Each append replaces the file
- * (temp file + rename): every dry run starts with an empty in-memory seen store, so appending would only
- * duplicate a same-day rerun.
+ * Each append replaces the file (temp file + rename): every dry run starts with an empty in-memory seen store, so
+ * appending would only duplicate a same-day rerun.
  */
 export function ndjsonFileSink(path: string): JobSink {
   return {

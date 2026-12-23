@@ -13,14 +13,9 @@ type Props = {
   row: JobRowModel;
   open: boolean;
   onToggle: () => void;
-  /** when the keyword bar and score ring start drawing (DESIGN.md 3.2) */
   delayMs: number;
 };
 
-/**
- * One job on a phone (DESIGN.md 6.3): title and recommendation, company · location · date, then the keyword bar, the
- * AI ring and a chevron. Tapping opens the AI advice, source, skills and a full-width Open posting link below.
- */
 export function JobCard({ row, open, onToggle, delayMs }: Props) {
   const detailsId = useId();
   const sub = [row.company, row.location, row.date].filter(Boolean).join(" · ");

@@ -9,7 +9,6 @@ type Props = {
   hasPrevious: boolean;
 };
 
-/** "Overview" heading with the range caption, then the KPI grid (DESIGN.md 1.4, 6.2) */
 export function OverviewSection({ kpis, range, hasPrevious }: Props) {
   return (
     <section aria-labelledby="overview-heading" className="flex flex-col gap-4">

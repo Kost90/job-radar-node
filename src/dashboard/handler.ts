@@ -9,14 +9,9 @@ import { rebuild } from './rebuild.ts';
 import { dynamoDashboardStore, type MergeResult } from './store.ts';
 
 /**
- * The dashboard function (docs/dashboard.md). CloudWatch Logs subscription filters on the crawler's and the
- * processor's log groups invoke it with their log lines; it merges them into `RUN` rows, adds them to the
- * all-time counters in `TOTAL`, recomputes today's and yesterday's `DAY` rows and the last run, and uploads
- * data/dashboard.json (contracts/dashboard.v1). It never touches the pipeline: a failure here only leaves the page a
- * little older.
+ * Merges the crawler's and processor's log lines into the dashboard table and uploads data/dashboard.json
+ * (docs/dashboard.md). Outside the pipeline: a failure here only leaves the page a little older.
  */
-
-// ---- init phase ----
 
 const nonEmpty = z.string().check(z.minLength(1));
 const env = z
@@ -33,8 +28,6 @@ const logger = new Logger({ serviceName: 'job-radar-dashboard' });
 const store = dynamoDashboardStore({ client: new DynamoDBClient({}), tableName: env.DASHBOARD_TABLE_NAME });
 const objects = s3Objects({ client: new S3Client({}), bucket: env.BUCKET_NAME, key: env.DATA_KEY });
 const groups = { crawler: env.CRAWLER_LOG_GROUP, processor: env.PROCESSOR_LOG_GROUP };
-
-// ---- invoke phase ----
 
 /** A subscription delivery, or `{}` to rebuild without new lines (manual runs and the deploy smoke test). */
 const EventSchema = z.object({ awslogs: z.optional(z.object({ data: nonEmpty })) });
@@ -65,9 +58,8 @@ export const handler = async (event: unknown, context: Context): Promise<void> =
     invalid: logs?.invalid.length ?? 0,
   };
 
-  // a delivery without a line the dashboard reads (warnings, platform.start) cannot change the page: no reads, no writes.
-  // One whose lines are all stale still rebuilds: it can be Lambda's retry after an attempt that wrote older numbers to
-  // DAY and then failed
+  // A delivery without a line the dashboard reads cannot change the page. One whose lines are all stale still rebuilds:
+  // it can be Lambda's retry after an attempt that wrote older numbers to DAY and then failed
   if (logs && logs.patches.length === 0) {
     logger.info('nothing to rebuild', lines);
     return;

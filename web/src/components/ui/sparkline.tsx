@@ -7,11 +7,10 @@ const H = 32;
 
 type Props = {
   values: number[];
-  /** colour of the line and area, e.g. `text-chart-sky` */
   className?: string;
 };
 
-/** Decorative trend line (DESIGN.md 2: sparkline). The wrapper's `.spark-draw` reveals it left to right. */
+/** Decorative. The wrapper's `.spark-draw` reveals it left to right. */
 export function Sparkline({ values, className }: Props) {
   const { line, area } = useMemo(() => sparkPaths(values, W, H), [values]);
   return (

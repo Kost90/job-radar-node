@@ -1,5 +1,5 @@
-# Creates the S3 bucket that stores Terraform state for infra/.
-# Applied once by hand. First run uses local state, then migrates it into this same bucket (see step 2).
+# Creates the S3 bucket that stores Terraform state for infra/. Applied once by hand: the first run uses
+# local state, then migrates it into this same bucket.
 terraform {
   required_version = ">= 1.11"
 
@@ -10,8 +10,8 @@ terraform {
     }
   }
 
-  # Uncomment after the first apply, put your account id in the bucket name,
-  # then run: terraform init -migrate-state
+  # For the very first apply, comment this block out. Then put your account id in the bucket name
+  # and run: terraform init -migrate-state
   backend "s3" {
     bucket       = "job-radar-tfstate-730335659926"
     key          = "bootstrap/terraform.tfstate"
@@ -40,7 +40,7 @@ resource "aws_s3_bucket" "state" {
   bucket = "job-radar-tfstate-${data.aws_caller_identity.current.account_id}"
 
   lifecycle {
-    prevent_destroy = true # losing state = Terraform forgets everything it created
+    prevent_destroy = true
   }
 }
 
@@ -48,7 +48,7 @@ resource "aws_s3_bucket_versioning" "state" {
   bucket = aws_s3_bucket.state.id
 
   versioning_configuration {
-    status = "Enabled" # every apply keeps the previous state version: an undo button
+    status = "Enabled"
   }
 }
 

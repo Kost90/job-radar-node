@@ -11,11 +11,11 @@ export interface ProcessDeps {
   seen: SeenStore;
   sink: JobSink;
   scorer?: AiScorer;
-  /** caps LLM calls per day across batches and retries; without it only the scorer's per-call cap applies */
+  /** caps LLM calls per day; without it only the scorer's per-call cap applies */
   budget?: LlmBudget;
   notifier?: Notifier;
   sheetUrl?: string;
-  /** saves written jobs for the public dashboard (docs/dashboard.md); a failure is only a warning */
+  /** a failure is only a warning */
   dashboard?: DashboardJobs;
 }
 
@@ -32,10 +32,7 @@ export interface BatchSummary {
   warnings: string[];
   /** crawler invocations the valid messages came from: follows one day through both log groups */
   runIds: string[];
-  /**
-   * `written` and `aiScored` per crawler run, one entry per run in `runIds`: a batch can hold messages of several runs
-   * (a manual run, a DLQ redrive). A failed batch keeps its AI-scored counts and writes none.
-   */
+  /** Per crawler run, because a batch can hold messages of several runs (a manual run, a DLQ redrive). */
   byRun: RunCounts[];
 }
 
@@ -53,10 +50,7 @@ export interface BatchResult {
   batchItemFailures: { itemIdentifier: string }[];
 }
 
-/**
- * The batch failed and must be delivered again. It carries the summary so far, so the tokens already
- * spent on this attempt are still logged.
- */
+/** Carries the summary so far, so the tokens already spent on a failed attempt are still logged. */
 export class BatchError extends Error {
   constructor(
     message: string,
@@ -73,18 +67,17 @@ const toScored = (m: JobMatchedV1): ScoredJob => ({ job: m.job, score: m.match.s
 /**
  * One SQS batch: claim → AI score → sheet → confirm → Telegram → dashboard.
  *
- * A message that breaks the contract is a batch item failure: it is retried, then lands in the DLQ.
- * A DynamoDB or sheet failure throws a BatchError, so the whole batch is retried and the error alarm fires;
- * jobs whose claim was taken but not delivered are released first.
+ * A message that breaks the contract is a batch item failure: it is retried, then lands in the DLQ. A DynamoDB or sheet
+ * failure releases the claims and throws a BatchError, so the whole batch is retried and the error alarm fires.
  */
 export async function processBatch(deps: ProcessDeps, records: SqsRecord[]): Promise<BatchResult> {
   const warnings: string[] = [];
   const batchItemFailures: BatchResult['batchItemFailures'] = [];
   let usage: Usage = { inputTokens: 0, outputTokens: 0 };
 
-  // 1. parse; SQS delivers at least once, so the same job can come twice in one batch
+  // SQS delivers at least once, so the same job can come twice in one batch
   const byKey = new Map<string, ScoredJob>();
-  /** the run of the message a job was kept from (the first one, when two runs sent the same job) */
+  /** the first run wins when two runs sent the same job */
   const runOf = new Map<string, string>();
   const runIds = new Set<string>();
   let duplicates = 0;
@@ -127,7 +120,7 @@ export async function processBatch(deps: ProcessDeps, records: SqsRecord[]): Pro
   };
   if (candidates.length === 0) return { summary, written: [], batchItemFailures };
 
-  // 2. claim: throws on a DynamoDB error, after releasing what it claimed
+  // throws on a DynamoDB error, after releasing what it claimed
   let claimed: ScoredJob[];
   try {
     claimed = await deps.seen.claim(candidates);
@@ -137,7 +130,7 @@ export async function processBatch(deps: ProcessDeps, records: SqsRecord[]): Pro
   summary.duplicates += candidates.length - claimed.length;
   if (claimed.length === 0) return { summary, written: [], batchItemFailures };
 
-  // 3. LLM score only NEW jobs, within today's budget; a failing scorer or budget must not lose the jobs
+  // only NEW jobs cost LLM calls; a failing scorer or budget must not lose the jobs
   let fresh = claimed;
   if (deps.scorer) {
     let granted = claimed.length;
@@ -172,7 +165,7 @@ export async function processBatch(deps: ProcessDeps, records: SqsRecord[]): Pro
     'aiScored',
   );
 
-  // 4. the sheet is the source of truth: if this fails, the batch fails and the claims are released
+  // the sheet is the source of truth: if this fails, the batch fails and the claims are released
   try {
     await deps.sink.append(fresh);
   } catch (err) {
@@ -191,14 +184,14 @@ export async function processBatch(deps: ProcessDeps, records: SqsRecord[]): Pro
   summary.written = fresh.length;
   countByRun(fresh, 'written');
 
-  // 5. done: from now on a repeat of these jobs is a duplicate, even after the stale window
+  // from now on a repeat of these jobs is a duplicate, even after the stale window
   try {
     await deps.seen.confirm(fresh);
   } catch (err) {
     warnings.push(`confirm failed, the jobs may be written again if re-sent: ${message(err)}`);
   }
 
-  // 6. Telegram: may fail on its own without failing the batch (the jobs are already in the sheet)
+  // may fail without failing the batch: the jobs are already in the sheet
   if (deps.notifier) {
     try {
       await deps.notifier.send(formatSummary(fresh, { sheetUrl: deps.sheetUrl }));
@@ -208,8 +201,8 @@ export async function processBatch(deps: ProcessDeps, records: SqsRecord[]): Pro
     }
   }
 
-  // 7. dashboard: last, so a slow write never costs the notification; still before the handler logs
-  // "batch finished", the line that triggers the dashboard rebuild
+  // last, so a slow write never costs the notification; still before the handler logs "batch finished",
+  // the line that triggers the dashboard rebuild
   if (deps.dashboard) {
     try {
       await deps.dashboard.record(fresh);

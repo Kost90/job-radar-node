@@ -1,10 +1,8 @@
 import { ACTIVITY_METRICS } from "./constants";
 import type { ActivityMetric, DashboardCounts, RangeDay } from "./types";
 
-/** what the tooltip and the screen-reader table list for one day: the chart's metrics, then failed boards */
 export const DAY_DETAIL_METRICS = [...ACTIVITY_METRICS, "failedBoards"] as const;
 
-/** the y-axis has this many equal steps: ticks at 0, 1/4, 1/2, 3/4 and the top */
 export const AXIS_STEPS = 4;
 /** the tallest bar ends at most at 1/1.08 of the plot, so it never touches the top grid line */
 const HEADROOM = 1.08;
@@ -23,13 +21,11 @@ export type AxisTick = {
 
 export type ActivityBar = {
   date: string;
-  /** the selected metric on that day */
   value: number;
   /** bar height as a share of the plot, 0..1 */
   ratio: number;
   /** false for a day without a `daily` entry (no run): every count is 0 */
   hasData: boolean;
-  /** every count of the day, for the tooltip */
   counts: DashboardCounts;
   /** whether the date label under the bar is shown on a phone / from sm up */
   labelPhone: boolean;
@@ -61,7 +57,6 @@ export function axisMax(maxValue: number): { max: number; step: number } {
   return { max: step * AXIS_STEPS, step };
 }
 
-/** the 5 ticks for an axis from 0 to `max`, top first */
 export function axisTicks(max: number): AxisTick[] {
   return Array.from({ length: AXIS_STEPS + 1 }, (_, i) => {
     const fraction = (AXIS_STEPS - i) / AXIS_STEPS;
@@ -79,7 +74,6 @@ export function showLabel(index: number, days: number, every: number): boolean {
   return (days - 1 - index) % every === 0;
 }
 
-/** everything the activity chart draws for `metric` over the days of the range */
 export function buildActivity(days: RangeDay[], metric: ActivityMetric): ActivityChart {
   const values = days.map((d) => d.counts[metric]);
   const { max } = axisMax(Math.max(0, ...values));

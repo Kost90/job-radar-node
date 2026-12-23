@@ -19,7 +19,6 @@ const deltaBadgeVariants = cva(
 
 type Props = Omit<ComponentProps<"span">, "children"> & { delta: Delta };
 
-/** "↑ 12.4%" on a success or danger pair, "—" on neutral (DESIGN.md 2: delta badge) */
 export function DeltaBadge({ delta, className, ...props }: Props) {
   return (
     <span className={cn(deltaBadgeVariants({ tone: delta.tone }), className)} {...props}>

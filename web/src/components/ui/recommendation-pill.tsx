@@ -20,7 +20,6 @@ const recommendationPillVariants = cva(
 
 type Props = Omit<ComponentProps<"span">, "children"> & { label: string; tone: PillTone };
 
-/** "Apply as is" / "Tailor résumé" / "Skip" / "Not scored" on its semantic pair (DESIGN.md 1.2, 2: status pill) */
 export function RecommendationPill({ label, tone, className, ...props }: Props) {
   return (
     <span className={cn(recommendationPillVariants({ tone }), className)} {...props}>

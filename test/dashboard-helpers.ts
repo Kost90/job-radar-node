@@ -69,7 +69,6 @@ export const reportLine = (requestId: string, metrics: Record<string, number> = 
 /** 2026-12-03T07:02:05Z */
 export const T0 = Date.parse('2026-12-03T07:02:05Z');
 
-/** A CloudWatch Logs subscription delivery, as the Lambda receives it. */
 export const awslogsEvent = (logGroup: string, messages: string[], messageType = 'DATA_MESSAGE', start = T0) => ({
   awslogs: {
     data: gzipSync(
@@ -84,8 +83,6 @@ export const awslogsEvent = (logGroup: string, messages: string[], messageType =
     ).toString('base64'),
   },
 });
-
-// ---- rows as the store returns them ----
 
 export const crawler = (over: Partial<CrawlerLine> = {}): CrawlerLine => ({
   at: '2026-12-03T07:02:05.000Z',

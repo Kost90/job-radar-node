@@ -24,10 +24,7 @@ import {
   type Total,
 } from './rows.ts';
 
-/**
- * Pure: the rules of docs/dashboard.md ("Rules for building the JSON"), no I/O. The callers pass only rows that
- * have not expired.
- */
+/** Pure functions, no I/O. Callers pass only rows that have not expired. */
 
 /** Spellings of one skill in profile.json's skillKeywords: the first is the name the page shows. */
 export const SKILL_ALIASES: readonly (readonly string[])[] = [
@@ -52,8 +49,8 @@ export const isSmokeTest = (run: Run) => run.crawler?.dryRun === true || run.pro
 const line = (run: Run) => run.crawler ?? run.processor;
 
 /**
- * An invocation counts once its summary line has arrived. Without the line it counts only if its report says it did
- * not succeed: a crash, timeout or init failure logs no line. A successful report alone waits for its line.
+ * A crash, timeout or init failure logs no summary line, so a failed report counts on its own.
+ * A successful report waits for its line.
  */
 export const isCounted = (run: Run) =>
   !isSmokeTest(run) && (line(run) !== undefined || (run.report !== undefined && run.report.status !== 'success'));
@@ -61,10 +58,7 @@ export const isCounted = (run: Run) =>
 export const isFailed = (run: Run) =>
   line(run)?.ok === false || (run.report !== undefined && run.report.status !== 'success');
 
-/**
- * When the invocation ended: the later of its line and its report, so a report that arrives before its line does not
- * make the run look older once the line is there.
- */
+/** The later of the line and the report, so a report that arrives first does not make the run look older. */
 const endedAt = (run: Run) => [line(run)?.at ?? '', run.report?.at ?? ''].sort().at(-1) ?? '';
 
 const ZERO_COUNTS: DayCounts = { fetched: 0, matched: 0, enqueued: 0, written: 0, aiScored: 0, failedBoards: 0 };
@@ -113,9 +107,8 @@ function fnDay(runs: Run[]): FnDay {
 }
 
 /**
- * The part of one batch that belongs to crawler run `id`. A batch can hold messages of several runs (a manual run or a
- * DLQ redrive next to the scheduled one): `byRun` gives the jobs per run exactly. Tokens are not logged per job, so a
- * mixed batch's usage is split by the run's share of AI-scored jobs (equally if none were scored). Lines without
+ * The part of one batch that belongs to crawler run `id`: a batch can hold messages of several runs. Tokens are not
+ * logged per job, so usage is split by the run's share of AI-scored jobs (equally if none were scored). Lines without
  * `byRun` give the whole batch to every run in it.
  */
 function runShare(batch: ProcessorLine, id: string): { counts: Partial<DayCounts>; usage: DayUsage } {
@@ -143,8 +136,8 @@ const crawlId = (run: Run) => run.crawler?.runId ?? run.requestId;
 const publicRunId = (id: string) => cutCodePoints(id, DASHBOARD_LIMITS.runId);
 
 /**
- * The newest crawler run that was not a dry run, from every unexpired `RUN` row: its batches may fall on another date.
- * Undefined when there is no such row. A failed run shows its own numbers here, though they count in no total.
+ * Takes every unexpired `RUN` row, because a run's batches may fall on another date. A failed run shows its own
+ * numbers here, though they count in no total.
  */
 export function buildLastRun(runs: Run[]): LastRun | undefined {
   const counted = runs.filter(isCounted);
@@ -172,12 +165,9 @@ export function buildLastRun(runs: Run[]): LastRun | undefined {
 /**
  * The last run to store and the one to show, given the stored one.
  *
- * Only a run whose summary line has arrived is stored. A failed report alone can be a crash or a smoke test whose
- * `dryRun` line is still on its way, and the run it would replace cannot be computed again once its `RUN` rows have
- * expired. So such a run is only shown, while its `RUN` row lives.
- *
- * While the stored run's line is in the rows, the rows decide: a failed attempt can give way to an earlier successful
- * one. Once its row has expired (or this read was too early to see it), it stays unless a newer run is there.
+ * A failed report without a summary line is shown but never stored: it can be a smoke test whose `dryRun` line is still
+ * on its way, and the run it would replace cannot be computed again once its `RUN` rows have expired. The stored run
+ * stays when its row has expired, unless a newer run is there.
  */
 export function lastRuns(
   runs: Run[],
@@ -194,8 +184,7 @@ export function lastRuns(
 }
 
 /**
- * The `DAY` row for one UTC date, recomputed from scratch: the same rows give the same `DAY` row, so a repeated log
- * delivery never counts twice. `runs` are all unexpired rows. Undefined for a date with nothing to count.
+ * Recomputed from scratch, so a repeated log delivery never counts twice. Undefined for a date with nothing to count.
  */
 export function buildDay(date: string, runs: Run[]): DayRow | undefined {
   const day = runs.filter((r) => r.date === date && isCounted(r));
@@ -217,8 +206,6 @@ export function buildDay(date: string, runs: Run[]): DayRow | undefined {
   };
 }
 
-// ---- the page's document ----
-
 const seconds = (ms: number | null) => (ms === null ? null : round(ms / 1000, 3));
 
 const timing = (a: TimingAgg): DashboardTiming => ({
@@ -236,10 +223,8 @@ const lambdaStats = (f: FnDay): LambdaStats => ({
 });
 
 const DAY_MS = 24 * 60 * 60 * 1000;
-/** Today included. */
 export const LAMBDAS_WINDOW_DAYS = 7;
 
-/** Both functions over the last 7 UTC dates. */
 export function buildLambdas(runs: Run[], now: Date): DashboardLambdas {
   const from = new Date(now.getTime() - (LAMBDAS_WINDOW_DAYS - 1) * DAY_MS).toISOString().slice(0, 10);
   const recent = runs.filter((r) => r.date >= from && isCounted(r));
@@ -265,10 +250,7 @@ const newestJobs = (jobs: JobRow[]) =>
     .sort((a, b) => b.writtenAt.localeCompare(a.writtenAt) || a.id.localeCompare(b.id))
     .slice(0, MAX_RECENT_JOBS);
 
-/**
- * The page's document, validated against dashboard.v1: a document that breaks the contract throws here and is never
- * uploaded. `days` and `jobs` are every unexpired row, with today's and yesterday's `DAY` rows recomputed.
- */
+/** Validated against dashboard.v1: a document that breaks the contract throws here and is never uploaded. */
 export function buildDashboard(input: {
   total: Total;
   lastRun: LastRun | undefined;

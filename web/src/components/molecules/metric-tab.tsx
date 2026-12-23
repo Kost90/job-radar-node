@@ -3,18 +3,12 @@ import { cn, formatCount } from "@/lib/utils";
 
 type Props = Omit<ComponentProps<"button">, "aria-pressed" | "children"> & {
   label: string;
-  /** sum over the range */
   value: number;
-  /** the metric's colour for the active bar, e.g. `bg-chart-purple` */
   dotClass: string;
   active: boolean;
 };
 
-/**
- * One metric tab in the chart header (DESIGN.md 2: metric tabs): label, value, and a 2px bar in the metric colour along
- * the bottom edge when active. Borders assume the tabs are direct children of a 2-column grid on a phone (top border,
- * left border on the 2nd column) and of a flex row from sm up (left border on every tab).
- */
+/** The borders assume the tabs are direct children of a 2-column grid on a phone and of a flex row from sm up. */
 export function MetricTab({ label, value, dotClass, active, className, type = "button", ...props }: Props) {
   const exact = value.toLocaleString("en-US");
   return (
@@ -37,7 +31,7 @@ export function MetricTab({ label, value, dotClass, active, className, type = "b
       </span>
       <span
         aria-hidden="true"
-        // z-1: in the phone grid the top row's bar overlaps the next row's top border, which would paint over its lower pixel
+        // z-1: in the phone grid the next row's top border would paint over the active bar
         className={cn(
           "absolute inset-x-0 -bottom-px z-1 h-0.5 transition-colors",
           active ? dotClass : "bg-transparent",

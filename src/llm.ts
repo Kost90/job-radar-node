@@ -27,7 +27,6 @@ export class LlmError extends Error {
   }
 }
 
-/** JSON Schema the model's answer must follow (structured outputs). */
 export type JsonSchema = Record<string, unknown>;
 
 export interface LlmRequest {

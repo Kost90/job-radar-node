@@ -2,7 +2,7 @@ import { LAMBDA_FUNCTIONS } from "./constants";
 import type { LambdaKey, LambdaStats, RangeDay, RangeView, Timing } from "./types";
 import { formatSeconds } from "./utils";
 
-/** circumference of the success ring (r 26, DESIGN.md 2: ring) */
+/** circumference of the success ring (r 26) */
 export const RING_LEN = 2 * Math.PI * 26;
 /** the range bar's scale ends 20% above the largest value, so the max is never at the very edge */
 const RANGE_HEADROOM = 1.2;
@@ -49,13 +49,8 @@ export type LambdaCard = (typeof LAMBDA_FUNCTIONS)[number] & {
 const NULL_TIMING: Timing = { last: null, min: null, max: null, avg: null };
 
 /**
- * One timing over several days: min of the mins and max of the maxes, `last` from the newest day that has one, and
- * `avg` weighted by each day's invocations. Null values are skipped field by field; all null when no day has one.
- *
- * The weighted avg is approximate, because `daily` has no count of the values behind each day's average:
- * - cold starts: a day is weighted as if every invocation had started cold;
- * - durations: close but not exact. `invocations` counts runs whose summary line has arrived, the duration average
- *   only those whose `platform.report` has (src/dashboard/build.ts), and the two can differ until the next rebuild.
+ * `avg` is weighted by each day's invocations and therefore approximate: `daily` has no count of the values behind each
+ * day's average. Null values are skipped field by field.
  */
 function aggregateTiming(stats: LambdaStats[], field: "coldStartSec" | "durationSec"): Timing {
   let min: number | null = null;
@@ -78,7 +73,6 @@ function aggregateTiming(stats: LambdaStats[], field: "coldStartSec" | "duration
   return { last, min, max, avg: weights ? weighted / weights : null };
 }
 
-/** the stats of the function `key` over the days of the range; days without data are skipped */
 export function aggregateLambda(days: RangeDay[], key: LambdaKey): LambdaStats {
   const stats = days.flatMap((d) => {
     const s = d[key];
@@ -99,7 +93,6 @@ export function successRate({ invocations, failed }: LambdaStats): number | null
   return invocations ? Math.max(0, invocations - failed) / invocations : null;
 }
 
-/** Healthy without failures, Degraded at a success rate of 90% or more, Failing below; "No runs" without invocations */
 export function lambdaHealth(stats: LambdaStats): LambdaHealth {
   const rate = successRate(stats);
   if (rate === null) return { label: "No runs", tone: "neutral" };
@@ -116,10 +109,7 @@ export function successText(stats: LambdaStats): string {
   return `${stats.failed > 0 ? Math.min(99, pct) : pct}%`;
 }
 
-/**
- * Where the marks of a range bar sit (DESIGN.md 2: range bar), in % on a scale from 0 to max × 1.2. Null without
- * min or max; a missing avg or last only hides that mark.
- */
+/** In % on a scale from 0 to max × 1.2. Null without min or max; a missing avg or last only hides that mark. */
 export function rangeBar(t: Timing): RangeBarLayout | null {
   if (t.min === null || t.max === null) return null;
   // all-zero timings would divide by zero: any scale puts them at 0
@@ -133,7 +123,6 @@ export function rangeBar(t: Timing): RangeBarLayout | null {
   };
 }
 
-/** one card per LAMBDA_FUNCTIONS entry, in that order, from the days of the selected range */
 export function buildLambdaCards(view: RangeView): LambdaCard[] {
   return LAMBDA_FUNCTIONS.map((fn) => {
     const stats = aggregateLambda(view.days, fn.key);
